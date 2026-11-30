@@ -1,5 +1,4 @@
 import time
-from datetime import UTC, datetime
 from typing import Any
 
 from ska_control_model import HealthState
@@ -76,9 +75,7 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         self.expected_sample_rate: int | None = None
         self.expected_dish_id: str | None = None
         self.bit_error_rate = 0
-        self.bit_error_rate_health_info = ComponentStatus(
-            HealthState.UNKNOWN, "BER data has not yet been received from the IP Block.", datetime.now(UTC).isoformat()
-        )
+        self.bit_error_rate_health_info = ComponentStatus(HealthState.UNKNOWN, "BER data has not yet been received from the IP block.")
         self.poll_counter = 0
 
     def configure(self, config: WidebandInputBufferConfig) -> int:
@@ -123,11 +120,11 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
 
             if self.bit_error_rate >= BER_FAILED_THRESHOLD:
                 message = f"Bit Error Rate exceeded FAILED threshold: {self.bit_error_rate} > {BER_FAILED_THRESHOLD}"
-                self.bit_error_rate_health_info = ComponentStatus(HealthState.FAILED, message, datetime.now(UTC).isoformat())
+                self.bit_error_rate_health_info = ComponentStatus(HealthState.FAILED, message)
                 self.logger.debug(message)
             elif self.bit_error_rate >= BER_DEGRADED_THRESHOLD:
                 message = f"Bit Error Rate exceeded DEGRADED threshold: {self.bit_error_rate} > {BER_DEGRADED_THRESHOLD}"
-                self.bit_error_rate_health_info = ComponentStatus(HealthState.DEGRADED, message, datetime.now(UTC).isoformat())
+                self.bit_error_rate_health_info = ComponentStatus(HealthState.DEGRADED, message)
                 self.logger.debug(message)
             else:
                 self.bit_error_rate_health_info = ComponentStatus(HealthState.OK)
@@ -205,4 +202,4 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
             return ComponentStatus(health_on_success)
         if failure_msg:
             self.logger.error(failure_msg)
-        return ComponentStatus(health_on_failure, failure_msg, datetime.now(UTC).isoformat())
+        return ComponentStatus(health_on_failure, failure_msg)

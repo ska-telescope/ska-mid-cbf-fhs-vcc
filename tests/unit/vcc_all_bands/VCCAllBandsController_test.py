@@ -604,7 +604,6 @@ class TestVCCAllBandsController:
             "rx_packet_rate": 1500000,
             "expected_sample_rate": 3960000000
         }
-        health_info_dict = {}
                 
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_simulator.WidebandInputBufferSimulator.status",
@@ -625,7 +624,10 @@ class TestVCCAllBandsController:
             time.sleep(1)   # Potentially unnecessary
             assert vcc_all_bands_device.healthState == HealthState.OK
             
-            health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")) if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo") else {}
+            health_info_dict = {}
+            if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"):
+                health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"))
+                
             assert health_info_dict == {}
 
     def test_healthinfo_degraded(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
@@ -646,7 +648,6 @@ class TestVCCAllBandsController:
             "rx_packet_rate": 1500000,
             "expected_sample_rate": 3960000000
         }
-        health_info_dict = {}
                 
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_simulator.WidebandInputBufferSimulator.status",
@@ -667,10 +668,13 @@ class TestVCCAllBandsController:
             time.sleep(1)   # Potentially unnecessary
             assert vcc_all_bands_device.healthState == HealthState.DEGRADED
             
-            health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")) if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo") else {}
+            health_info_dict = {}
+            if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"):
+                health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"))
+
             assert health_info_dict[vcc_all_bands_device.dev_name()]["health_state"] == "DEGRADED"
             assert health_info_dict[vcc_all_bands_device.dev_name()]["timestamp"] != ""
-            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP Block health state is DEGRADED"
+            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is DEGRADED"
             assert ("packet_error", "1 packet errors detected. Expected 0") in health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["messages"].items()
             
     def test_healthinfo_failed(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
@@ -691,7 +695,6 @@ class TestVCCAllBandsController:
             "rx_packet_rate": 1500000,
             "expected_sample_rate": 3960000000
         }
-        health_info_dict = {}
                
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_simulator.WidebandInputBufferSimulator.status",
@@ -712,10 +715,13 @@ class TestVCCAllBandsController:
             time.sleep(1)   # Potentially unnecessary
             assert vcc_all_bands_device.healthState == HealthState.FAILED
             
-            health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")) if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo") else {}
+            health_info_dict = {}
+            if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"):
+                health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"))
+                
             assert health_info_dict[vcc_all_bands_device.dev_name()]["health_state"] == "FAILED"
             assert health_info_dict[vcc_all_bands_device.dev_name()]["timestamp"] != ""
-            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP Block health state is FAILED"
+            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is FAILED"
             assert ("packet_error", "2 packet errors detected. Expected 0") in health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["messages"].items()
             
     def test_healthinfo_update_given_same_health_state(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
@@ -736,7 +742,6 @@ class TestVCCAllBandsController:
             "rx_packet_rate": 1500000,
             "expected_sample_rate": 3960000000
         }
-        health_info_dict = {}
                 
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_simulator.WidebandInputBufferSimulator.status",
@@ -757,12 +762,16 @@ class TestVCCAllBandsController:
             time.sleep(1)   # Potentially unnecessary
             assert vcc_all_bands_device.healthState == HealthState.DEGRADED
             
-            health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")) if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo") else {}
+            health_info_dict = {}
+            if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"):
+                health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"))
+            
             assert health_info_dict[vcc_all_bands_device.dev_name()]["health_state"] == "DEGRADED"
             
             wib_timestamp = health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["timestamp"]
             assert wib_timestamp != ""
-            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP Block health state is DEGRADED"
+            
+            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is DEGRADED"
             assert ("packet_error", "1 packet errors detected. Expected 0") in health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["messages"].items()
             assert ("packet_drop", "1 dropped packets detected. Expected 0") not in health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["messages"].items()
                     
@@ -793,11 +802,14 @@ class TestVCCAllBandsController:
             time.sleep(1)   # Potentially unnecessary
             assert vcc_all_bands_device.healthState == HealthState.DEGRADED
             
-            health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")) if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo") else {}
+            health_info_dict = {}
+            if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"):
+                health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"))
+                
             assert health_info_dict[vcc_all_bands_device.dev_name()]["health_state"] == "DEGRADED"
             
             assert health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["timestamp"] > wib_timestamp
-            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP Block health state is DEGRADED"
+            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is DEGRADED"
             assert ("packet_error", "1 packet errors detected. Expected 0") not in health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["messages"].items()
             assert ("packet_drop", "1 dropped packets detected. Expected 0") in health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["messages"].items()
             
@@ -820,7 +832,6 @@ class TestVCCAllBandsController:
             "expected_sample_rate": 3960000000
         }
         ftile_status = FtileEthernetStatus(rx_mac=FtileEthernetMacStats(broadcast=FtileEthernetCastStats(data_err=2))).to_dict()
-        health_info_dict = {}
         
         # Both FTile and WIB have health issues
         with mock.patch(
@@ -830,8 +841,7 @@ class TestVCCAllBandsController:
         ), mock.patch(
             'ska_mid_cbf_fhs_common.ip_blocks.ftile_ethernet.ftile_ethernet_simulator.FtileEthernetSimulator.status', 
             return_value=ftile_status
-        ): 
-                   
+        ):     
             with open("tests/test_data/device_config/vcc_all_bands.json", "r") as f:
                 config_json = f.read()
     
@@ -846,7 +856,10 @@ class TestVCCAllBandsController:
             time.sleep(1)   # Potentially unnecessary
             assert vcc_all_bands_device.healthState == HealthState.FAILED
             
-            health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")) if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo") else {}
+            health_info_dict = {}
+            if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"):
+                health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"))
+
             assert health_info_dict[vcc_all_bands_device.dev_name()]["health_state"] == "FAILED"
             
             wib_timestamp = health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["timestamp"]
@@ -854,8 +867,8 @@ class TestVCCAllBandsController:
             assert wib_timestamp != ""
             assert ftile_timestamp != ""
             
-            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP Block health state is DEGRADED"
-            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["Ethernet200Gb"] == "Ethernet200Gb IP Block health state is FAILED"
+            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is DEGRADED"
+            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["Ethernet200Gb"] == "Ethernet200Gb IP block health state is FAILED"
             assert ("packet_drop", "1 dropped packets detected. Expected 0") in health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["messages"].items()
             assert ("rx_mac_broadcast_data_err", "Stats reported 2 data errors") in health_info_dict[vcc_all_bands_device.dev_name()]["Ethernet200Gb"]["messages"].items()
         
@@ -873,14 +886,18 @@ class TestVCCAllBandsController:
             time.sleep(1)
             assert vcc_all_bands_device.healthState == HealthState.DEGRADED
             
-            health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")) if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo") else {}
+            health_info_dict = {}
+            if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"):
+                health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"))
+
             assert health_info_dict[vcc_all_bands_device.dev_name()]["health_state"] == "DEGRADED"
             
-            wib_timestamp_2 = health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["timestamp"]
-            assert wib_timestamp_2 > wib_timestamp
+            assert health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["timestamp"] == wib_timestamp
             
+            assert "Ethernet200Gb" not in health_info_dict[vcc_all_bands_device.dev_name()]
             assert "Ethernet200Gb" not in health_info_dict[vcc_all_bands_device.dev_name()]["messages"]
-            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP Block health state is DEGRADED"
+            
+            assert health_info_dict[vcc_all_bands_device.dev_name()]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is DEGRADED"
             assert ("packet_drop", "1 dropped packets detected. Expected 0") in health_info_dict[vcc_all_bands_device.dev_name()]["WidebandInputBuffer"]["messages"].items()
             
         wib_status = {
@@ -913,5 +930,8 @@ class TestVCCAllBandsController:
             time.sleep(1)
             assert vcc_all_bands_device.healthState == HealthState.OK
             
-            health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")) if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo") else {}
+            health_info_dict = {}
+            if DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"):
+                health_info_dict = orjson.loads(DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo"))
+
             assert health_info_dict == {}

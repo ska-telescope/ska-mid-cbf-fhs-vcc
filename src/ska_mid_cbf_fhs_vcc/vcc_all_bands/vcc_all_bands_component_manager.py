@@ -1056,7 +1056,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 self.log_error(f"Deconfiguration of VCC Stream Merge {i} failed.", transaction_id)
                 raise RuntimeError(f"Deconfiguration of VCC Stream Merge {i} failed.")
 
-        self.log_info("Sucessfully deconfigured all IP Blocks", transaction_id)
+        self.log_info("Sucessfully deconfigured all IP blocks", transaction_id)
 
     def _parse_vlan_mapping(self, vlan_file_loc):
         """
