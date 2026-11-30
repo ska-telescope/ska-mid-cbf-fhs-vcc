@@ -99,7 +99,7 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         timeout = time.time() + 15.0
         if ret != 0:
             return ret
-        if self._emulation_mode and isinstance(self._api, EmulatorApi):
+        if self._emulation_mode and isinstance(self._api, EmulatorApi):  # pragma: no cover
             while self._api.state() != "READY":
                 if time.time() > timeout:
                     self.logger.error("WIB stop failure: Emulator was not in READY state within 15 seconds.")

@@ -31,6 +31,14 @@ class TestVCCStreamMerge:
         result = vcc_stream_merge.deconfigure()
         assert result == 0, f"Expected return code 0, got {result}"
 
+    def test_deconfigure_with_argin(self, vcc_stream_merge: VCCStreamMergeManager):
+        """Test the deconfigure method of the VCC Stream Merge block."""
+        self.test_configure(vcc_stream_merge)
+        with open("tests/test_data/ip_block_config/vcc_stream_merge.json", "r") as f:
+            config_json = f.read()
+        result = vcc_stream_merge.deconfigure(VCCStreamMergeConfigureArgin.from_validated_json(config_json))
+        assert result == 0, f"Expected return code 0, got {result}"
+
     def test_start(self, vcc_stream_merge: VCCStreamMergeManager):
         """Test the start method of the VCC Stream Merge block."""
         result = vcc_stream_merge.start()

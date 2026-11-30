@@ -1,4 +1,5 @@
 {
+    "transaction_id": "TEST-VCC-ALL-BANDS-CONFIGURE-VCC-BITE",
     "receiver": {
         "dish_id": "SKA123",
         "dish_sample_rate": 3960000000,

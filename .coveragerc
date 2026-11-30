@@ -8,5 +8,5 @@ patch =
     _exit
 
 [report]
-exclude_lines =
+exclude_also =
     if TYPE_CHECKING:

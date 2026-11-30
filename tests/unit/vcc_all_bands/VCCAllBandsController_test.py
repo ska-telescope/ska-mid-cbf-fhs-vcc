@@ -3,8 +3,8 @@ import json
 import os
 import time
 from base64 import b64encode
-from collections.abc import Generator
-from typing import Literal
+from collections.abc import Generator, Iterable
+from typing import Any, Literal
 from unittest import mock
 
 import pytest
@@ -16,6 +16,7 @@ from ska_mid_cbf_fhs_common import (
     LONG_RUNNING_COMMAND_RESULT_BUFFER_DEFAULT_MAX_SIZE,
     ConfigurableThreadedTestTangoContextManager,
     DeviceTestUtils,
+    FhsState,
     FloatLike,
     gain_linear_to_db,
     power_linear_to_db,
@@ -172,11 +173,244 @@ class TestVCCAllBandsController:
             config_str = config_file.read()
         vcc_all_bands_device.command_inout("GoToIdle", config_str)
 
+    def run_configure_vcc_bite(self, vcc_all_bands_device: tango.DeviceProxy, config_file_path: str = "tests/test_data/command_inputs/configure_vcc_bite.json"):
+        with open(config_file_path) as config_file:
+            config_str = config_file.read()
+        vcc_all_bands_device.command_inout("ConfigureVCCBite", config_str)
+
+    def run_deconfigure_vcc_bite(
+        self, vcc_all_bands_device: tango.DeviceProxy, config_file_path: str = "tests/test_data/command_inputs/deconfigure_vcc_bite.json"
+    ):
+        with open(config_file_path) as config_file:
+            config_str = config_file.read()
+        vcc_all_bands_device.command_inout("DeconfigureVCCBite", config_str)
+
     def test_init(self, vcc_all_bands_device: tango.DeviceProxy):
         assert vcc_all_bands_device.state() == DevState.ON
 
     def test_admin_mode_online(self, vcc_all_bands_device: tango.DeviceProxy):
         assert vcc_all_bands_device.adminMode == AdminMode.ONLINE
+
+    def test_misc_attribute_reads(self, vcc_all_bands_device: tango.DeviceProxy):
+        assert vcc_all_bands_device.read_attribute("bitErrorRate").value >= 0
+        assert len(vcc_all_bands_device.read_attribute("vlanLookup").value) > 0
+        assert len(vcc_all_bands_device.read_attribute("widebandLabels").value) == 3
+
+    def test_configure_scan(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.run_configure_scan(vcc_all_bands_device)
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "ConfigureScan",
+            passing_result_codes=[ResultCode.OK],
+        )
+        assert vcc_all_bands_device.read_attribute("configurationState").value == FhsState.CONFIGURED
+
+    def test_configure_scan_validation_failure(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.run_configure_scan(vcc_all_bands_device, "tests/test_data/command_inputs/configure_scan_invalid.json")
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "ConfigureScan",
+            passing_result_codes=[ResultCode.REJECTED],
+        )
+
+    def test_configure_scan_unsupported_band(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.run_configure_scan(vcc_all_bands_device, "tests/test_data/command_inputs/configure_scan_unsupported_band.json")
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "ConfigureScan",
+            passing_result_codes=[ResultCode.FAILED],
+        )
+
+    def test_configure_scan_wrong_num_gains(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.run_configure_scan(vcc_all_bands_device, "tests/test_data/command_inputs/configure_scan_wrong_num_gains.json")
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "ConfigureScan",
+            passing_result_codes=[ResultCode.FAILED],
+        )
+
+    def test_configure_scan_unexpected_exception(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._stop_power_meter_polling",
+            side_effect=Exception("mock_error"),
+        ):
+            self.run_configure_scan(vcc_all_bands_device)
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "ConfigureScan",
+                passing_result_codes=[ResultCode.FAILED],
+            )
+
+    @pytest.mark.parametrize(
+        ("patch_class", "side_effect"),
+        [
+            ("ska_mid_cbf_fhs_vcc.b123_vcc_osppfb_channelizer.b123_vcc_osppfb_channelizer_manager.B123VccOsppfbChannelizerManager", [1]),
+            ("ska_mid_cbf_fhs_vcc.wideband_frequency_shifter.wideband_frequency_shifter_manager.WidebandFrequencyShifterManager", [1]),
+            ("ska_mid_cbf_fhs_vcc.frequency_slice_selection.frequency_slice_selection_manager.FrequencySliceSelectionManager", [1]),
+            ("ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferManager", [1]),
+            ("ska_mid_cbf_fhs_common.WidebandPowerMeterManager", [1]),
+            ("ska_mid_cbf_fhs_common.WidebandPowerMeterManager", [0, 0, 0, 1]),
+            ("ska_mid_cbf_fhs_vcc.vcc_stream_merge.vcc_stream_merge_manager.VCCStreamMergeManager", [1]),
+        ],
+    )
+    def test_configure_scan_ip_block_configure_failed(
+        self,
+        patch_class: str,
+        side_effect: Iterable[Any],
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        with mock.patch(
+            f"{patch_class}.configure",
+            side_effect=side_effect,
+        ):
+            self.run_configure_scan(vcc_all_bands_device)
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "ConfigureScan",
+                passing_result_codes=[ResultCode.FAILED],
+            )
+
+    def test_configure_scan_wib_restart_failed(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        with (
+            mock.patch(
+                "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferManager.stop",
+                return_value=1,
+            ),
+            mock.patch(
+                "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._sample_rate",
+                new_callable=mock.PropertyMock,
+                return_value=99999,
+                create=True,
+            ),
+        ):
+            self.run_configure_scan(vcc_all_bands_device)
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "ConfigureScan",
+                passing_result_codes=[ResultCode.FAILED],
+            )
+
+    def test_go_to_idle(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        self.run_go_to_idle(vcc_all_bands_device)
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "GoToIdle",
+            passing_result_codes=[ResultCode.OK],
+        )
+        assert vcc_all_bands_device.read_attribute("configurationState").value == FhsState.NOT_CONFIGURED
+
+    def test_go_to_idle_validation_failure(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        self.run_go_to_idle(vcc_all_bands_device, "tests/test_data/command_inputs/go_to_idle_invalid.json")
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "GoToIdle",
+            passing_result_codes=[ResultCode.REJECTED],
+        )
+
+    def test_go_to_idle_unexpected_exception(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._stop_power_meter_polling",
+            side_effect=Exception("mock_error"),
+        ):
+            self.run_go_to_idle(vcc_all_bands_device)
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "GoToIdle",
+                passing_result_codes=[ResultCode.FAILED],
+            )
+
+    @pytest.mark.parametrize(
+        ("patch_class", "side_effect"),
+        [
+            ("ska_mid_cbf_fhs_vcc.b123_vcc_osppfb_channelizer.b123_vcc_osppfb_channelizer_manager.B123VccOsppfbChannelizerManager", [1]),
+            ("ska_mid_cbf_fhs_vcc.wideband_frequency_shifter.wideband_frequency_shifter_manager.WidebandFrequencyShifterManager", [1]),
+            ("ska_mid_cbf_fhs_vcc.frequency_slice_selection.frequency_slice_selection_manager.FrequencySliceSelectionManager", [1]),
+            ("ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferManager", [1]),
+            ("ska_mid_cbf_fhs_common.WidebandPowerMeterManager", [1]),
+            ("ska_mid_cbf_fhs_common.WidebandPowerMeterManager", [0, 0, 0, 1]),
+            ("ska_mid_cbf_fhs_vcc.vcc_stream_merge.vcc_stream_merge_manager.VCCStreamMergeManager", [1]),
+        ],
+    )
+    def test_go_to_idle_ip_block_deconfigure_failed(
+        self,
+        patch_class: str,
+        side_effect: Iterable[Any],
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        with mock.patch(
+            f"{patch_class}.deconfigure",
+            side_effect=side_effect,
+        ):
+            self.run_go_to_idle(vcc_all_bands_device)
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "GoToIdle",
+                passing_result_codes=[ResultCode.FAILED],
+            )
 
     @pytest.mark.parametrize(
         ("current_subarray", "new_subarray", "expected_result"),
@@ -229,19 +463,132 @@ class TestVCCAllBandsController:
         else:
             assert vcc_all_bands_device.subarrayID == current_subarray
 
-    def test_configure_scan(
+    def test_update_subarray_membership_unexpected_error(
         self,
         vcc_all_bands_device: tango.DeviceProxy,
         vcc_all_bands_event_tracer: TangoEventTracer,
     ):
-        self.run_configure_scan(vcc_all_bands_device)
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager.subarray_id",
+            side_effect=Exception("mock_error"),
+            new_callable=mock.PropertyMock,
+            create=True,
+        ):
+            vcc_all_bands_device.command_inout("UpdateSubarrayMembership", 5)
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "UpdateSubarrayMembership",
+                [ResultCode.FAILED],
+            )
+
+    def test_configure_vcc_bite(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.run_configure_vcc_bite(vcc_all_bands_device)
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
             vcc_all_bands_event_tracer,
             EVENT_TIMEOUT,
-            "ConfigureScan",
+            "ConfigureVCCBite",
             passing_result_codes=[ResultCode.OK],
         )
+
+    def test_configure_vcc_bite_validation_failure(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.run_configure_vcc_bite(vcc_all_bands_device, "tests/test_data/command_inputs/configure_vcc_bite_invalid.json")
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "ConfigureVCCBite",
+            passing_result_codes=[ResultCode.REJECTED],
+        )
+
+    def test_configure_vcc_bite_unexpected_exception(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VCCBiteManager.configure",
+            side_effect=Exception("mock_error"),
+        ):
+            self.run_configure_vcc_bite(vcc_all_bands_device)
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "ConfigureVCCBite",
+                passing_result_codes=[ResultCode.FAILED],
+            )
+
+    def test_deconfigure_vcc_bite(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.test_configure_vcc_bite(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        self.run_deconfigure_vcc_bite(vcc_all_bands_device)
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "DeconfigureVCCBite",
+            passing_result_codes=[ResultCode.OK],
+        )
+
+    def test_deconfigure_vcc_bite_validation_failure(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.run_deconfigure_vcc_bite(vcc_all_bands_device, "tests/test_data/command_inputs/deconfigure_vcc_bite_invalid.json")
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "DeconfigureVCCBite",
+            passing_result_codes=[ResultCode.REJECTED],
+        )
+
+    def test_deconfigure_vcc_bite_unexpected_exception(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VCCBiteManager.deconfigure",
+            side_effect=Exception("mock_error"),
+        ):
+            self.run_deconfigure_vcc_bite(vcc_all_bands_device)
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "DeconfigureVCCBite",
+                passing_result_codes=[ResultCode.FAILED],
+            )
+
+    def test_teardown(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._stop_power_meter_polling"
+        ) as mock_stop_polling:
+            self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+            mock_stop_polling.reset_mock()
+            vcc_all_bands_device.command_inout("Init")
+            time.sleep(1)
+            mock_stop_polling.assert_called()
 
     @pytest.mark.xdist_group("long1")
     def test_power_meter_polling_no_gain_results_in_averaged_values_success(

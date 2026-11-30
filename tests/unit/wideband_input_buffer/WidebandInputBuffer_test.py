@@ -38,6 +38,14 @@ class TestWidebandInputBuffer:
         result = wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
         assert result == 0, f"Expected return code 0, got {result}"
 
+    def test_deconfigure(self, wideband_input_buffer: WidebandInputBufferManager):
+        """Test the deconfigure method of the Wideband Input Buffer."""
+        self.test_configure(wideband_input_buffer)
+        with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
+            config_json = f.read()
+        result = wideband_input_buffer.deconfigure(WidebandInputBufferConfig.from_validated_json(config_json))
+        assert result == 0, f"Expected return code 0, got {result}"
+
     def test_status(self, wideband_input_buffer: WidebandInputBufferManager):
         """Test the status method of the Wideband Input Buffer."""
         wideband_input_buffer.status(clear=False)  # implicitly assert no errors raised
@@ -99,6 +107,43 @@ class TestWidebandInputBuffer:
             "error": False,
             "loss_of_signal_seconds": 0,
             "meta_band_id": 1,
+            "meta_dish_id": 1,
+            "rx_sample_rate": 3960000000,
+            "meta_transport_sample_rate": 3960000000,
+            "packet_error": False,
+            "packet_error_count": 0,
+            "packet_drop": False,
+            "packet_drop_count": 0,
+            "rx_packet_rate": 1500000,
+            "expected_sample_rate": 3960000000,
+        }
+
+        with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
+            config_json = f.read()
+
+        with mock.patch("ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferSimulator.status", return_value=bad_status):
+            wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
+            wideband_input_buffer.expected_dish_id = "MKT001"
+            wideband_input_buffer.start().await_result()
+            wideband_input_buffer.poll_counter = 29
+
+            time.sleep(2)  # wait for polling to run at least once
+
+            health_state = wideband_input_buffer.get_health_state()
+
+            wideband_input_buffer.stop().await_result()
+
+            assert wideband_input_buffer.bit_error_rate < BER_DEGRADED_THRESHOLD
+            assert health_state.value is HealthState.OK.value
+
+    def test_ber_healthy_band5(self, wideband_input_buffer: WidebandInputBufferManager):
+        bad_status = {
+            "link_failure": False,
+            "buffer_overflow": False,
+            "loss_of_signal": 0,
+            "error": False,
+            "loss_of_signal_seconds": 0,
+            "meta_band_id": 5,
             "meta_dish_id": 1,
             "rx_sample_rate": 3960000000,
             "meta_transport_sample_rate": 3960000000,

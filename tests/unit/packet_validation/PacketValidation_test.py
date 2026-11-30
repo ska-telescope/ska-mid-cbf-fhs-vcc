@@ -1,6 +1,6 @@
 import pytest
 
-from ska_mid_cbf_fhs_vcc.packet_validation.packet_validation_manager import PacketValidationManager
+from ska_mid_cbf_fhs_vcc.packet_validation.packet_validation_manager import PacketValidationConfig, PacketValidationManager
 
 
 class TestPacketValidation:
@@ -17,6 +17,27 @@ class TestPacketValidation:
             create_log_file=False,
         )
         yield manager
+
+    def test_configure(self, packet_validation: PacketValidationManager):
+        """Test the configure method of the VCC Stream Merge block."""
+        with open("tests/test_data/ip_block_config/packet_validation.json", "r") as f:
+            config_json = f.read()
+        result = packet_validation.configure(PacketValidationConfig.from_validated_json(config_json))
+        assert result == 0, f"Expected return code 0, got {result}"
+
+    def test_deconfigure(self, packet_validation: PacketValidationManager):
+        """Test the deconfigure method of the VCC Stream Merge block."""
+        self.test_configure(packet_validation)
+        result = packet_validation.deconfigure(None)
+        assert result == 0, f"Expected return code 0, got {result}"
+
+    def test_deconfigure_with_argin(self, packet_validation: PacketValidationManager):
+        """Test the deconfigure method of the VCC Stream Merge block."""
+        self.test_configure(packet_validation)
+        with open("tests/test_data/ip_block_config/packet_validation.json", "r") as f:
+            config_json = f.read()
+        result = packet_validation.deconfigure(PacketValidationConfig.from_validated_json(config_json))
+        assert result == 0, f"Expected return code 0, got {result}"
 
     def test_start(self, packet_validation: PacketValidationManager):
         """Test the start method of the Packet Validation block."""

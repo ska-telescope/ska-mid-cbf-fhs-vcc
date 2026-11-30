@@ -10,7 +10,7 @@ from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_device import VCCAllBandsCo
 __all__ = ["main"]
 
 
-def main(args=None, **kwargs):
+def main(args=None, **kwargs):  # pragma: no cover
     # Wait for the download path size to stop increasing
     bitstream_mount_path = os.getenv("BITSTREAM_MOUNT_PATH")
     if bitstream_mount_path is None:
@@ -32,7 +32,7 @@ def dir_size(root: Path) -> int:
             try:
                 fp = Path(dirpath) / name
                 total += fp.stat().st_size
-            except (FileNotFoundError, PermissionError):
+            except (FileNotFoundError, PermissionError):  # pragma: no cover
                 # File vanished or we can't read it – ignore it for this pass
                 continue
     return total
@@ -56,5 +56,5 @@ def wait_for_download_completion(folder: Path, interval: float = 5.0) -> None:
         prev = cur
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     main()

@@ -588,13 +588,13 @@ class VCCBiteManager:
             vcc_source_select_statuses.append(VCCSourceSelectStatus.from_dict(status))
 
         # VCC Bite
-        vcc_bite_statues = []
+        vcc_bite_statuses = []
         for api in self._vcc_bite_apis:
             status = api.status(clear=clear)
             if status is None:
                 self.logger.error("Could not get status from VCC Bite")
                 return status
-            vcc_bite_statues.append(VCCBiteStatus.from_dict(status))
+            vcc_bite_statuses.append(VCCBiteStatus.from_dict(status))
 
         # VCC Bite Tone Gen
         vcc_bite_tone_gen_statuses = []
@@ -657,7 +657,7 @@ class VCCBiteManager:
 
         return VCCBiteManagerStatus(
             source_select=vcc_source_select_statuses,
-            bite_control=vcc_bite_statues,
+            bite_control=vcc_bite_statuses,
             bite_tone_gen=vcc_bite_tone_gen_statuses,
             bite_noise_gen_polX=gaussian_noise_driver_x_statuses,
             bite_noise_gen_polY=gaussian_noise_driver_y_statuses,

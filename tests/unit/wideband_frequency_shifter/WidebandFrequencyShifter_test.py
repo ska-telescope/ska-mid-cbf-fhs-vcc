@@ -31,6 +31,14 @@ class TestWidebandFrequencyShifter:
         result = wideband_frequency_shifter.deconfigure()
         assert result == 0, f"Expected return code 0, got {result}"
 
+    def test_deconfigure_with_argin(self, wideband_frequency_shifter: WidebandFrequencyShifterManager):
+        """Test the deconfigure method of the Wideband Frequency Shifter."""
+        self.test_configure(wideband_frequency_shifter)
+        with open("tests/test_data/ip_block_config/wideband_frequency_shifter.json", "r") as f:
+            config_json = f.read()
+        result = wideband_frequency_shifter.deconfigure(WidebandFrequencyShifterConfig.from_validated_json(config_json))
+        assert result == 0, f"Expected return code 0, got {result}"
+
     def test_status(self, wideband_frequency_shifter: WidebandFrequencyShifterManager):
         """Test the status method of the Wideband Frequency Shifter."""
         wideband_frequency_shifter.status(clear=False)  # implicitly assert no errors raised

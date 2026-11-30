@@ -31,6 +31,14 @@ class TestFrequencySliceSelection:
         result = frequency_slice_selection.deconfigure()
         assert result == 0, f"Expected return code 0, got {result}"
 
+    def test_deconfigure_with_argin(self, frequency_slice_selection: FrequencySliceSelectionManager):
+        """Test the deconfigure method of the Frequency Slice Selection block."""
+        self.test_configure(frequency_slice_selection)
+        with open("tests/test_data/ip_block_config/frequency_slice_selection.json", "r") as f:
+            config_json = f.read()
+        result = frequency_slice_selection.deconfigure(FrequencySliceSelectionConfig.from_validated_json(config_json))
+        assert result == 0, f"Expected return code 0, got {result}"
+
     def test_status(self, frequency_slice_selection: FrequencySliceSelectionManager):
         """Test the status method of the Frequency Slice Selection block."""
         frequency_slice_selection.status(clear=False)  # implicitly assert no errors raised
