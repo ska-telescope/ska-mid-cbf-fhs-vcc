@@ -517,7 +517,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                     raise RuntimeError("Configuration of FS Selection failed.")
 
             # WIB Configuration
-            # CIP-6726: WIB IP block does not need to be avoided in Simulation mode
             if wib_stop_required and self.wideband_input_buffer.stop().await_result() == 1:
                 self.log_error("ConfigureScan failed: WIB stop() failed.", transaction_id)
                 self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
@@ -620,7 +619,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                         raise RuntimeError("Configuration of VCC Stream Merge failed.")
 
             # Enables downstream processing
-            # CIP-6726: WIB IP block does not need to be avoided in Simulation mode
             self.wideband_input_buffer.start().await_result()
 
             self.set_configuration_state_if_transition_is_allowed(FhsState.CONFIGURED)
