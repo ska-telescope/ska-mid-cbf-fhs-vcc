@@ -16,7 +16,7 @@
   "frequency_band_offset_stream1": 110,
   "frequency_band_offset_stream2": 56,
   "b123_power_meter": {
-    "averaging": 2,
+    "averaging": 4,
     "flagging": 0
   },
   "b45_1_power_meter": {
@@ -32,7 +32,7 @@
       "vlan_alias": "b51_fs_01",
       "fs_id": 1,
       "power_meter": {
-        "averaging": 1,
+        "averaging": 4,
         "flagging": 0
       }
     },
@@ -40,7 +40,7 @@
       "vlan_alias": "b51_fs_02",
       "fs_id": 2,
       "power_meter": {
-        "averaging": 2,
+        "averaging": 5,
         "flagging": 0
       }
     },
@@ -56,7 +56,7 @@
       "vlan_alias": "b51_fs_04",
       "fs_id": 4,
       "power_meter": {
-        "averaging": 4,
+        "averaging": 6,
         "flagging": 0
       }
     },

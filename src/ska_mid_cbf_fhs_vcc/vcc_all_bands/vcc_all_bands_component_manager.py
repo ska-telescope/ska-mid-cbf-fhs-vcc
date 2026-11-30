@@ -1169,32 +1169,11 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             raise RuntimeError("Cannot calculate power before the VCC has been configured.")
 
         itvl = self._power_meter_measurement_intervals[power_meter_id]
-        if power_meter_id not in range(8, 30):
-            self.logger.error(
-                f"ACCUMULATING POWER FOR METER: {power_meter_id} - ITVL={itvl}, "
-                f"MEAS_X_TOTAL={round(power_measurements.x.total, 8)}, "
-                f"MEAS_X_ON={round(power_measurements.x.nd_on, 8)}, "
-                f"MEAS_X_OFF={round(power_measurements.x.nd_off, 8)}, "
-                f"MEAS_Y_TOTAL={round(power_measurements.y.total, 8)}, "
-                f"MEAS_Y_ON={round(power_measurements.y.nd_on, 8)}, "
-                f"MEAS_Y_OFF={round(power_measurements.y.nd_off, 8)}, "
-                f"WEIGHT={round(power_measurements.weight, 8)}"
-            )
         accumulator = self._power_meter_measurement_accums[power_meter_id]
         accumulator.accumulate_from_measurements(power_measurements)
 
         if not self._power_meter_poll_count % itvl:
             xy_avg_power_db = accumulator.average_and_reset(convert_to_db=True)
-            if power_meter_id not in range(8, 30):
-                self.logger.error(
-                    f"AVERAGED POWER FOR METER: {power_meter_id} - ITVL={itvl}, COUNT={self._power_meter_poll_count}, "
-                    f"AVG_X_TOTAL={round(xy_avg_power_db.x.total, 8)}, "
-                    f"AVG_X_ON={round(xy_avg_power_db.x.nd_on, 8)}, "
-                    f"AVG_X_OFF={round(xy_avg_power_db.x.nd_off, 8)}, "
-                    f"AVG_Y_TOTAL={round(xy_avg_power_db.y.total, 8)}, "
-                    f"AVG_Y_ON={round(xy_avg_power_db.y.nd_on, 8)}, "
-                    f"AVG_Y_OFF={round(xy_avg_power_db.y.nd_off, 8)}"
-                )
             if not isinstance(power_meter_id, VCCBandGroup):
                 xy_avg_power_db.apply_gain(self.fs_gains[0][power_meter_id - 1], self.fs_gains[1][power_meter_id - 1])
             self.current_power[power_meter_id] = xy_avg_power_db

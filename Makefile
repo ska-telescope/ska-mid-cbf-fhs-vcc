@@ -108,7 +108,7 @@ K8S_VARS_AFTER_PYTEST = -s
 
 PYTHON_TEST_FILE = ./tests/unit/
 PYTEST_MAX_WORKERS = 8
-PYTHON_VARS_AFTER_PYTEST = -n auto --maxprocesses=$(PYTEST_MAX_WORKERS) --dist worksteal
+PYTHON_VARS_AFTER_PYTEST = -n auto --maxprocesses=$(PYTEST_MAX_WORKERS) --dist loadgroup
 
 #
 # include makefile to pick up the standard Make targets, e.g., 'make build'
