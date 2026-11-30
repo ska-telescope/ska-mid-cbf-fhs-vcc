@@ -1,6 +1,6 @@
 [project]
 name = "ska-mid-cbf-fhs-vcc"
-version = "0.7.0"
+version = "0.7.1"
 description = "SKA Mid.CBF FHS VCC"
 authors = [
   { name = "Jason Turner", email = "jason.turner@mda.space" },
@@ -16,9 +16,9 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-  "grpcio >= 1.62.0, < 2",
-  "grpcio-health-checking >= 1.62.0, < 2",
-  "grpcio-tools >= 1.62.0, < 2",
+  "grpcio == 1.85.1",
+  "grpcio-tools == 1.85.1",
+  "grpcio-health-checking == 1.85.1",
   "orjson >= 3.13.0, < 4",
   "protobuf >= 7.36.2, < 8.0.0",
   "pydantic >= 2.14.3, < 3",

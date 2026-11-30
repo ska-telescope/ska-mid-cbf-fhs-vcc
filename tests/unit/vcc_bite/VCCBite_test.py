@@ -16,6 +16,8 @@ class TestVCCBite:
         """Fixture to set up the VCC Bite."""
         manager = VCCBiteManager(
             logger=logger,
+            grpc_host="0.0.0.0",
+            grpc_port="50051",
             simulation_mode=SimulationMode.TRUE,
         )
         yield manager
@@ -56,6 +58,8 @@ class TestVCCBite:
         with mock.patch("ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.FirmwareApi"):
             _ = VCCBiteManager(
                 logger=logger,
+                grpc_host="0.0.0.0",
+                grpc_port="50051",
                 simulation_mode=SimulationMode.FALSE,
             )
 

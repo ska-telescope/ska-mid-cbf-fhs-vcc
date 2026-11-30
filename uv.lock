@@ -1389,7 +1389,7 @@ wheels = [
 
 [[package]]
 name = "ska-mid-cbf-fhs-vcc"
-version = "0.7.0"
+version = "0.7.1"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
@@ -1430,9 +1430,9 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "grpcio", specifier = ">=1.62.0,<2" },
-    { name = "grpcio-health-checking", specifier = ">=1.62.0,<2" },
-    { name = "grpcio-tools", specifier = ">=1.62.0,<2" },
+    { name = "grpcio", specifier = "==1.85.1" },
+    { name = "grpcio-health-checking", specifier = "==1.85.1" },
+    { name = "grpcio-tools", specifier = "==1.85.1" },
     { name = "orjson", specifier = ">=3.13.0,<4" },
     { name = "protobuf", specifier = ">=7.36.2,<8.0.0" },
     { name = "pydantic", specifier = ">=2.14.3,<3" },

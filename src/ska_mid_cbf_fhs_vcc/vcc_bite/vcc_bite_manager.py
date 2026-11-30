@@ -2,9 +2,9 @@ import logging
 from enum import IntEnum
 
 from ska_control_model import SimulationMode
-from ska_mid_cbf_fhs_common import FhsDataclass, FirmwareApi, GRPCInfo, convert_dish_id_str_to_uint16
-from ska_mid_cbf_fhs_vcc_grpc_controller.generated import vcc_drivers_pb2, vcc_drivers_pb2_grpc
+from ska_mid_cbf_fhs_common import FhsDataclass, UInt32, UInt64
 
+from ska_mid_cbf_fhs_vcc.grpc.vcc_grpc_client import VccGrpcClient
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import VCCAllBandsConfigureVCCBiteArgin, VCCAllBandsDeconfigureVCCBiteArgin
 from ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_simulator import (
     GaussianNoiseDriverSimulator,
@@ -30,29 +30,29 @@ class VCCSourceSelectApiConfig(FhsDataclass):
 
 
 class VCCBiteApiConfig(FhsDataclass):
-    band: int = 1
-    start_time: int = 0
-    sample_rate: int = 3_960_000_000
-    speed: int = 1
+    band: UInt32 = 1
+    start_time: UInt32 = 0
+    sample_rate: UInt64 = 3_960_000_000
+    speed: float = 1
 
 
 class VCCBiteToneGenApiConfig(FhsDataclass):
-    sample_rate: int
-    frequency: int
+    sample_rate: UInt64
+    frequency: float
     magnitude: float
-    band: int
+    band: UInt32
 
 
 class GaussianNoiseDriverApiConfig(FhsDataclass):
-    seed: int
-    mean: int
-    std_dev: int
+    seed: UInt32
+    mean: float
+    std_dev: float
 
 
 class NoiseDiodeApiConfig(FhsDataclass):
-    sample_rate: int
+    sample_rate: UInt64
     switching_period: float
-    seed: int
+    seed: UInt32
     std_dev: float
 
 
@@ -62,47 +62,46 @@ class PolarizationCouplerApiConfig(FhsDataclass):
 
 
 class SPFRxPacketizerApiConfig(FhsDataclass):
-    local_mac: int
-    remote_mac: int
-    ethertype: int
-    dish_id: int
-    hw_src_id: int
-    band: int
-    sample_rate: int
-    sample_rate_b: int
+    local_mac: UInt64
+    remote_mac: UInt64
+    ethertype: UInt64
+    dish_id: UInt32
+    hw_src_id: UInt64
+    band: UInt32
+    sample_rate: UInt64
+    sample_rate_b: UInt64
     noise_diode_rising_holdoff: float
     noise_diode_rising_holdoff_b: float
 
 
 class VCCSourceSelectStatus(FhsDataclass):
-    source_select: int
+    source_select: UInt32
     test_select: bool
 
 
 class VCCBiteStatus(FhsDataclass):
-    band: int
-    start_time: int
-    sample_rate: int
-    speed: int
+    band: UInt32
+    start_time: UInt32
+    sample_rate: UInt64
+    speed: float
 
 
 class VCCBiteToneGenStatus(FhsDataclass):
-    sample_rate: int
-    frequency: int
+    sample_rate: UInt64
+    frequency: float
     magnitude: float
-    band: int
+    band: UInt64
 
 
 class GaussianNoiseDriverStatus(FhsDataclass):
-    seed: int
-    mean: int
-    std_dev: int
+    mean: float
+    std_dev: float
 
 
 class NoiseDiodeStatus(FhsDataclass):
-    sample_rate: int
+    sample_rate: UInt64
     switching_period: float
-    seed: int
+    seed: UInt32
     std_dev: float
 
 
@@ -113,15 +112,15 @@ class PolarizationCouplerStatus(FhsDataclass):
 
 class SPFRxPacketizerStatus(FhsDataclass):
     running: bool
-    fifo_overflow_error: int
-    local_mac: int
-    remote_mac: int
-    ethertype: int
-    dish_id: int
-    hw_src_id: int
-    band: int
-    sample_rate: int
-    sample_rate_b: int
+    fifo_overflow_error: UInt32
+    local_mac: UInt64
+    remote_mac: UInt64
+    ethertype: UInt32
+    dish_id: UInt32
+    hw_src_id: UInt64
+    band: UInt32
+    sample_rate: UInt64
+    sample_rate_b: UInt64
     noise_diode_rising_holdoff: float
     noise_diode_rising_holdoff_b: float
 
@@ -145,146 +144,149 @@ class VCCBiteManager:
     """VCC Bite manager."""
 
     # TODO: Pass in card name through values file
-    def __init__(self, logger: logging.Logger, simulation_mode: SimulationMode = SimulationMode.TRUE, card_name=""):
+    def __init__(
+        self,
+        logger: logging.Logger,
+        grpc_host: str,
+        grpc_port: str,
+        simulation_mode: SimulationMode = SimulationMode.TRUE,
+        card_name="",
+        receptor_id="",
+    ):
         self._simulation_mode = simulation_mode
         self.logger = logger
-        self._vcc_source_select_apis: list[VCCSourceSelectSimulator | FirmwareApi] = []
-        self._vcc_bite_apis: list[VCCBiteSimulator | FirmwareApi] = []
-        self._vcc_bite_tone_gen_apis: list[VCCBiteToneGenSimulator | FirmwareApi] = []
-        self._gaussian_noise_driver_x_apis: list[GaussianNoiseDriverSimulator | FirmwareApi] = []
-        self._noise_diode_driver_x_apis: list[NoiseDiodeSimulator | FirmwareApi] = []
-        self._gaussian_noise_driver_y_apis: list[GaussianNoiseDriverSimulator | FirmwareApi] = []
-        self._noise_diode_driver_y_apis: list[NoiseDiodeSimulator | FirmwareApi] = []
-        self._polarization_coupler_apis: list[PolarizationCouplerSimulator | FirmwareApi] = []
-        self._spfrx_packetizer_apis: list[SPFRxPacketizerSimulator | FirmwareApi] = []
+        self.grpc_host = grpc_host
+        self.grpc_port = grpc_port
+        self.card_name = card_name
+        self.receptor_id = receptor_id
+        self._vcc_source_select_apis: list[VCCSourceSelectSimulator | VccGrpcClient] = []
+        self._vcc_bite_apis: list[VCCBiteSimulator | VccGrpcClient] = []
+        self._vcc_bite_tone_gen_apis: list[VCCBiteToneGenSimulator | VccGrpcClient] = []
+        self._gaussian_noise_driver_x_apis: list[GaussianNoiseDriverSimulator | VccGrpcClient] = []
+        self._noise_diode_driver_x_apis: list[NoiseDiodeSimulator | VccGrpcClient] = []
+        self._gaussian_noise_driver_y_apis: list[GaussianNoiseDriverSimulator | VccGrpcClient] = []
+        self._noise_diode_driver_y_apis: list[NoiseDiodeSimulator | VccGrpcClient] = []
+        self._polarization_coupler_apis: list[PolarizationCouplerSimulator | VccGrpcClient] = []
+        self._spfrx_packetizer_apis: list[SPFRxPacketizerSimulator | VccGrpcClient] = []
 
         if self._simulation_mode == SimulationMode.TRUE:
-            for i in range(3):
-                self._vcc_source_select_apis.append(VCCSourceSelectSimulator(f"{card_name}_receptor{i}_source_select", self.logger))
-                self._vcc_bite_apis.append(VCCBiteSimulator(f"{card_name}_receptor{i}_bite_control", self.logger))
-                self._vcc_bite_tone_gen_apis.append(VCCBiteToneGenSimulator(f"{card_name}_receptor{i}_bite_tone_gen", self.logger))
-                self._gaussian_noise_driver_x_apis.append(GaussianNoiseDriverSimulator(f"{card_name}_receptor{i}_bite_noise_gen_polX", self.logger))
-                self._gaussian_noise_driver_y_apis.append(GaussianNoiseDriverSimulator(f"{card_name}_receptor{i}_bite_noise_gen_polY", self.logger))
-                self._noise_diode_driver_x_apis.append(NoiseDiodeSimulator(f"{card_name}_receptor{i}_bite_noise_diode_polX", self.logger))
-                self._noise_diode_driver_y_apis.append(NoiseDiodeSimulator(f"{card_name}_receptor{i}_bite_noise_diode_polY", self.logger))
-                self._polarization_coupler_apis.append(PolarizationCouplerSimulator(f"{card_name}_receptor{i}_polarization_coupler", self.logger))
-                self._spfrx_packetizer_apis.append(SPFRxPacketizerSimulator(f"{card_name}_receptor{i}_spfrx_packetizer", self.logger))
+            self._vcc_source_select_apis.append(VCCSourceSelectSimulator(f"{self.card_name}_receptor{self.receptor_id}_source_select", self.logger))
+            self._vcc_bite_apis.append(VCCBiteSimulator(f"{self.card_name}_receptor{self.receptor_id}_bite_control", self.logger))
+            self._vcc_bite_tone_gen_apis.append(VCCBiteToneGenSimulator(f"{self.card_name}_receptor{self.receptor_id}_bite_tone_gen", self.logger))
+            self._gaussian_noise_driver_x_apis.append(
+                GaussianNoiseDriverSimulator(f"{self.card_name}_receptor{self.receptor_id}_bite_noise_gen_polX", self.logger)
+            )
+            self._gaussian_noise_driver_y_apis.append(
+                GaussianNoiseDriverSimulator(f"{self.card_name}_receptor{self.receptor_id}_bite_noise_gen_polY", self.logger)
+            )
+            self._noise_diode_driver_x_apis.append(NoiseDiodeSimulator(f"{self.card_name}_receptor{self.receptor_id}_bite_noise_diode_polX", self.logger))
+            self._noise_diode_driver_y_apis.append(NoiseDiodeSimulator(f"{self.card_name}_receptor{self.receptor_id}_bite_noise_diode_polY", self.logger))
+            self._polarization_coupler_apis.append(
+                PolarizationCouplerSimulator(f"{self.card_name}_receptor{self.receptor_id}_polarization_coupler", self.logger)
+            )
+            self._spfrx_packetizer_apis.append(SPFRxPacketizerSimulator(f"{self.card_name}_receptor{self.receptor_id}_spfrx_packetizer", self.logger))
         else:
             # Firmware Mode
-            # TODO: Change grpc addresses to be deploy time constants instead of hardcoded values here
-            # TODO: Fix Firmware API base class in fhs-common to get this mode working
-            for i in range(3):
-                self._vcc_source_select_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_source_select_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    )
+            self._vcc_source_select_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_source_select_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
                 )
-                self._vcc_bite_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_bite_control_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    ),
-                )
-                self._vcc_bite_tone_gen_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_bite_tone_gen_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    ),
-                )
-                self._gaussian_noise_driver_x_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_bite_noise_gen_polX_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    ),
-                )
-                self._gaussian_noise_driver_y_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_bite_noise_gen_polY_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    ),
-                )
-                self._noise_diode_driver_x_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_bite_noise_diode_polX_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    ),
-                )
-                self._noise_diode_driver_y_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_bite_noise_diode_polY_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    ),
-                )
+            )
+            self._vcc_bite_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_bite_control_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
+                ),
+            )
+            self._vcc_bite_tone_gen_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_bite_tone_gen_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
+                ),
+            )
+            self._gaussian_noise_driver_x_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_bite_noise_gen_polX_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
+                ),
+            )
+            self._gaussian_noise_driver_y_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_bite_noise_gen_polY_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
+                ),
+            )
+            self._noise_diode_driver_x_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_bite_noise_diode_polX_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
+                ),
+            )
+            self._noise_diode_driver_y_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_bite_noise_diode_polY_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
+                ),
+            )
 
-                self._polarization_coupler_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_bite_polarization_coupler_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    )
+            self._polarization_coupler_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_bite_polarization_coupler_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
                 )
+            )
 
-                self._spfrx_packetizer_apis.append(
-                    FirmwareApi(
-                        f"{card_name}_receptor{i}_bite_spfrx_packetizer_driver",
-                        self.logger,
-                        GRPCInfo(vcc_drivers_pb2, vcc_drivers_pb2_grpc, vcc_drivers_pb2_grpc.VccFpgaDriverStub),
-                        "0.0.0.0",
-                        "50051",
-                    )
+            self._spfrx_packetizer_apis.append(
+                VccGrpcClient(
+                    f"{self.card_name}_receptor{self.receptor_id}_bite_spfrx_packetizer_driver",
+                    self.logger,
+                    self.grpc_host,
+                    self.grpc_port,
                 )
+            )
 
     def configure(self, config: VCCAllBandsConfigureVCCBiteArgin) -> int:
         """Configure the VCC Bite."""
 
-        # VCC Source Select Config
-        vcc_source_select_config = VCCSourceSelectApiConfig(
-            source_select=VCCSourceSelect.VCC_BITE,
-            # TODO: In the future, Fix this default value and possibly get from config
-            test_select=True,
+        # Gaussian Noise Driver Config
+        gaussian_noise_driver_x_config = GaussianNoiseDriverApiConfig(
+            seed=config.source.noise_info.pol_x.seed,
+            mean=config.source.noise_info.pol_x.noise_mean,
+            std_dev=config.source.noise_info.pol_x.noise_std,
         )
-        for api in self._vcc_source_select_apis:
-            result = api.configure(config=vcc_source_select_config.to_dict())
+        for api in self._gaussian_noise_driver_x_apis:
+            result = api.configure(gaussian_noise_driver_x_config.to_dict())
+            result = api.configure(gaussian_noise_driver_x_config.to_dict())
             if result == 1:
-                self.logger.error("Could not configure VCC Source Select")
+                self.logger.error("Could not configure Gaussian Noise Driver X")
                 return result
-
-        # VCC Bite Config
-        vcc_bite_config = VCCBiteApiConfig(
-            band=config.band,
-            start_time=config.utc_start_time,
-            sample_rate=config.receiver.dish_sample_rate,
-            # TODO: Remove speed eventually
-            speed=1,
+        gaussian_noise_driver_y_config = GaussianNoiseDriverApiConfig(
+            seed=config.source.noise_info.pol_y.seed,
+            mean=config.source.noise_info.pol_y.noise_mean,
+            std_dev=config.source.noise_info.pol_y.noise_std,
         )
-        for api in self._vcc_bite_apis:
-            result = api.configure(config=vcc_bite_config.to_dict())
+        for api in self._gaussian_noise_driver_y_apis:
+            result = api.configure(gaussian_noise_driver_y_config.to_dict())
+            result = api.configure(gaussian_noise_driver_y_config.to_dict())
             if result == 1:
-                self.logger.error("Could not configure VCC Bite")
+                self.logger.error("Could not configure Gaussian Noise Driver Y")
                 return result
 
         # VCC Bite Tone Gen Config
@@ -301,26 +303,38 @@ class VCCBiteManager:
                 self.logger.error("Could not configure VCC Bite Tone Gen")
                 return result
 
-        # Gaussian Noise Driver Config
-        gaussian_noise_driver_x_config = GaussianNoiseDriverApiConfig(
-            seed=config.source.noise_info.pol_x.seed,
-            mean=config.source.noise_info.pol_x.noise_mean,
-            std_dev=config.source.noise_info.pol_x.noise_std,
+        # Polarization Coupler Config
+        polarization_coupler_config = PolarizationCouplerApiConfig(
+            correlation_coefficient=config.source.pol_coupling_rho,
+            delay_enable=config.source.pol_Y_1_sample_delay,
         )
-        for api in self._gaussian_noise_driver_x_apis:
-            result = api.configure(gaussian_noise_driver_x_config.to_dict())
+        for api in self._polarization_coupler_apis:
+            result = api.configure(config=polarization_coupler_config.to_dict())
+            result = api.configure(config=polarization_coupler_config.to_dict())
             if result == 1:
-                self.logger.error("Could not configure Gaussian Noise Driver X")
+                self.logger.error("Could not configure Polarization Coupler")
                 return result
-        gaussian_noise_driver_y_config = GaussianNoiseDriverApiConfig(
-            seed=config.source.noise_info.pol_y.seed,
-            mean=config.source.noise_info.pol_y.noise_mean,
-            std_dev=config.source.noise_info.pol_y.noise_std,
+
+        # TODO: Fix default values here
+        # SPFRx Packetizer Config
+        spfrx_packetizer_config = SPFRxPacketizerApiConfig(
+            local_mac=0,
+            remote_mac=0,
+            ethertype=0xFEED,
+            # dish_id=config.receiver.dish_id,
+            dish_id=0,
+            hw_src_id=0,
+            band=config.band,
+            sample_rate=config.receiver.dish_sample_rate,
+            sample_rate_b=config.receiver.dish_sample_rate,
+            noise_diode_rising_holdoff=0.0,
+            noise_diode_rising_holdoff_b=0.0,
         )
-        for api in self._gaussian_noise_driver_y_apis:
-            result = api.configure(gaussian_noise_driver_y_config.to_dict())
+        for api in self._spfrx_packetizer_apis:
+            result = api.configure(config=spfrx_packetizer_config.to_dict())
+            result = api.configure(config=spfrx_packetizer_config.to_dict())
             if result == 1:
-                self.logger.error("Could not configure Gaussian Noise Driver Y")
+                self.logger.error("Could not configure SPFRx Packetizer")
                 return result
 
         # Noise Diode config
@@ -328,7 +342,7 @@ class VCCBiteManager:
             sample_rate=config.receiver.dish_sample_rate,
             switching_period=config.receiver.noise_diode.dwell_time_us / 1e6,
             seed=config.source.noise_info.pol_x.seed,
-            std_dev=config.source.noise_info.pol_x.noise_std,
+            std_dev=config.source.noise_info.pol_x.noise_std * config.receiver.noise_diode.on_state_scaling_factor,
         )
         for api in self._noise_diode_driver_x_apis:
             result = api.configure(noise_diode_x_config.to_dict())
@@ -339,7 +353,7 @@ class VCCBiteManager:
             sample_rate=config.receiver.dish_sample_rate,
             switching_period=config.receiver.noise_diode.dwell_time_us / 1e6,
             seed=config.source.noise_info.pol_y.seed,
-            std_dev=config.source.noise_info.pol_y.noise_std,
+            std_dev=config.source.noise_info.pol_y.noise_std * config.receiver.noise_diode.on_state_scaling_factor,
         )
         for api in self._noise_diode_driver_y_apis:
             result = api.configure(noise_diode_y_config.to_dict())
@@ -347,35 +361,30 @@ class VCCBiteManager:
                 self.logger.error("Could not configure Noise Diode Y")
                 return result
 
-        # Polarization Coupler Config
-        polarization_coupler_config = PolarizationCouplerApiConfig(
-            correlation_coefficient=config.source.pol_coupling_rho,
-            delay_enable=config.source.pol_Y_1_sample_delay,
+        # VCC Bite Config
+        vcc_bite_config = VCCBiteApiConfig(
+            band=config.band,
+            start_time=config.utc_start_time,
+            sample_rate=config.receiver.dish_sample_rate,
+            # TODO: Remove speed eventually
+            speed=1,
         )
-        for api in self._polarization_coupler_apis:
-            result = api.configure(config=polarization_coupler_config.to_dict())
+        for api in self._vcc_bite_apis:
+            result = api.configure(config=vcc_bite_config.to_dict())
             if result == 1:
-                self.logger.error("Could not configure Polarization Coupler")
+                self.logger.error("Could not configure VCC Bite")
                 return result
 
-        # TODO: Fix default values here
-        # SPFRx Packetizer Config
-        spfrx_packetizer_config = SPFRxPacketizerApiConfig(
-            local_mac=0x112233445566,
-            remote_mac=0x778899AABBCC,
-            ethertype=0xFEED,
-            dish_id=convert_dish_id_str_to_uint16(config.receiver.dish_id),
-            hw_src_id=0,
-            band=config.band,
-            sample_rate=config.receiver.dish_sample_rate,
-            sample_rate_b=config.receiver.dish_sample_rate,
-            noise_diode_rising_holdoff=0.0,
-            noise_diode_rising_holdoff_b=0.0,
+        # VCC Source Select Config
+        vcc_source_select_config = VCCSourceSelectApiConfig(
+            source_select=VCCSourceSelect.VCC_BITE,
+            # TODO: In the future, Fix this default value and possibly get from config
+            test_select=True,
         )
-        for api in self._spfrx_packetizer_apis:
-            result = api.configure(config=spfrx_packetizer_config.to_dict())
+        for api in self._vcc_source_select_apis:
+            result = api.configure(config=vcc_source_select_config.to_dict())
             if result == 1:
-                self.logger.error("Could not configure SPFRx Packetizer")
+                self.logger.error("Could not configure VCC Source Select")
                 return result
 
         return 0
@@ -386,6 +395,8 @@ class VCCBiteManager:
         config_dict = {}
         if config is not None:
             config_dict = config.to_dict()
+        # stop the deconfigure the ip blocks
+        result = self.stop()
 
         # VCC Source Select
         for api in self._vcc_source_select_apis:

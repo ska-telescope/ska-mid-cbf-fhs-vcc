@@ -25,8 +25,8 @@ vcc_all_bands_configure_vcc_bite_schema = {
                             "type": "object",
                             "properties": {
                                 "seed": {"type": "integer"},
-                                "noise_std": {"type": "integer"},
-                                "noise_mean": {"type": "integer"},
+                                "noise_std": {"type": "number"},
+                                "noise_mean": {"type": "number"},
                             },
                             "required": ["seed", "noise_std", "noise_mean"],
                         },
@@ -34,8 +34,8 @@ vcc_all_bands_configure_vcc_bite_schema = {
                             "type": "object",
                             "properties": {
                                 "seed": {"type": "integer"},
-                                "noise_std": {"type": "integer"},
-                                "noise_mean": {"type": "integer"},
+                                "noise_std": {"type": "number"},
+                                "noise_mean": {"type": "number"},
                             },
                             "required": ["seed", "noise_std", "noise_mean"],
                         },
@@ -55,8 +55,8 @@ vcc_all_bands_configure_vcc_bite_schema = {
                             "type": "object",
                             "properties": {
                                 "seed": {"type": "integer"},
-                                "noise_std": {"type": "integer"},
-                                "noise_mean": {"type": "integer"},
+                                "noise_std": {"type": "number"},
+                                "noise_mean": {"type": "number"},
                             },
                             "required": ["seed", "noise_std", "noise_mean"],
                         },
@@ -64,8 +64,8 @@ vcc_all_bands_configure_vcc_bite_schema = {
                             "type": "object",
                             "properties": {
                                 "seed": {"type": "integer"},
-                                "noise_std": {"type": "integer"},
-                                "noise_mean": {"type": "integer"},
+                                "noise_std": {"type": "number"},
+                                "noise_mean": {"type": "number"},
                             },
                             "required": ["seed", "noise_std", "noise_mean"],
                         },
@@ -84,12 +84,12 @@ vcc_all_bands_configure_vcc_bite_schema = {
                 "properties": {
                     "pol_x": {
                         "type": "object",
-                        "properties": {"frequency": {"type": "integer"}, "scale": {"type": "number"}},
+                        "properties": {"frequency": {"type": "number"}, "scale": {"type": "number"}},
                         "required": ["frequency", "scale"],
                     },
                     "pol_y": {
                         "type": "object",
-                        "properties": {"frequency": {"type": "integer"}, "scale": {"type": "number"}},
+                        "properties": {"frequency": {"type": "number"}, "scale": {"type": "number"}},
                         "required": ["frequency", "scale"],
                     },
                 },

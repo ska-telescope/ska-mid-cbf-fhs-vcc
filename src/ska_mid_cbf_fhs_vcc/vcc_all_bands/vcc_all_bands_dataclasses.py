@@ -65,8 +65,8 @@ class VCCAllBandsConfigureVCCBiteNoiseInfoPolarityConfig(FhsDataclass):
     """Dataclass representing Polarity config for Noise Info field in VCC Bite Config"""
 
     seed: int
-    noise_std: int
-    noise_mean: int
+    noise_std: float
+    noise_mean: float
 
 
 class VCCAllBandsConfigureVCCBiteNoiseInfoConfig(FhsDataclass):

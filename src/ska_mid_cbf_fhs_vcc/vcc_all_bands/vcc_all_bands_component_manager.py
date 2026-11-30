@@ -32,6 +32,7 @@ from ska_mid_cbf_fhs_vcc.b123_vcc_osppfb_channelizer.b123_vcc_osppfb_channelizer
     B123VccOsppfbChannelizerManager,
 )
 from ska_mid_cbf_fhs_vcc.frequency_slice_selection.frequency_slice_selection_manager import FrequencySliceSelectionConfig, FrequencySliceSelectionManager
+from ska_mid_cbf_fhs_vcc.grpc.vcc_grpc_client import VccGrpcClient
 from ska_mid_cbf_fhs_vcc.helpers.frequency_band_enums import FrequencyBandEnum, VCCBandGroup, freq_band_dict
 from ska_mid_cbf_fhs_vcc.helpers.power_measurement import VCCXYPowerAccumulator
 from ska_mid_cbf_fhs_vcc.packet_validation.packet_validation_manager import PacketValidationManager
@@ -182,6 +183,20 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         self.device = device
         self._vcc_id = self.device.device_id
 
+        self.log_debug(f"LRC Result Buffer Size: {self.long_running_command_result_buffer.max_size}")
+
+        self.vcc_bite_manager = VCCBiteManager(
+            logger=logger,
+            grpc_host=str(self.device.grpc_host),
+            grpc_port=str(self.device.grpc_port),
+            simulation_mode=SimulationMode(simulation_mode | emulation_mode),
+            card_name=str(self.device.fpga_card_id),
+            receptor_id=str(self.device.receptor_id),
+        )
+        self.vcc_source_select = VCCSourceSelect.ETHERNET_200GB
+
+        self._sample_rate = 0
+
         self.admin_mode_online_check = VccAdminOnline(
             logger=self.logger,
             simulation_mode=(self.simulation_mode is SimulationMode.TRUE),
@@ -237,16 +252,21 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     def _init_ip_block_managers(self) -> list[BaseIPBlockManager[Any, Any]]:
         """Instantiate all the IP block managers for the VCC controller."""
 
-        self.ethernet_200g = FtileEthernetManager(**self._ip_block_props("Ethernet200Gb", additional_props=["ethernet_mode"]))
-        self.b123_vcc = B123VccOsppfbChannelizerManager(**self._ip_block_props("B123VccOsppfbChannelizer"))
-        self.frequency_slice_selection = FrequencySliceSelectionManager(**self._ip_block_props("FrequencySliceSelection"))
-        self.packet_validation = PacketValidationManager(**self._ip_block_props("PacketValidation"))
-        self.wideband_frequency_shifter = WidebandFrequencyShifterManager(**self._ip_block_props("WidebandFrequencyShifter"))
-        self.wideband_input_buffer = WidebandInputBufferManager(**self._ip_block_props("WidebandInputBuffer"))
-        self.vcc_stream_merges: dict[int, VCCStreamMergeManager] = {i: VCCStreamMergeManager(**self._ip_block_props(f"VCCStreamMerge{i}")) for i in range(1, 3)}
+        self.ethernet_200g = FtileEthernetManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("Ethernet200Gb", additional_props=["ethernet_mode"]))
+        self.b123_vcc = B123VccOsppfbChannelizerManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("B123VccOsppfbChannelizer"))
+        self.frequency_slice_selection = FrequencySliceSelectionManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("FrequencySliceSelection"))
+        self.packet_validation = PacketValidationManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("PacketValidation"))
+        self.wideband_frequency_shifter = WidebandFrequencyShifterManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("WidebandFrequencyShifter"))
+        self.wideband_input_buffer = WidebandInputBufferManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("WidebandInputBuffer"))
+        self.vcc_stream_merges: dict[int, VCCStreamMergeManager] = {
+            i: VCCStreamMergeManager(firmware_api_class=VccGrpcClient, **self._ip_block_props(f"VCCStreamMerge{i}")) for i in range(1, 3)
+        }
         self.wideband_power_meters: dict[VCCBandGroup | int, WidebandPowerMeterManager] = {
-            **{band_group: WidebandPowerMeterManager(**self._ip_block_props(f"{band_group.value.upper()}WidebandPowerMeter")) for band_group in VCCBandGroup},
-            **{i: WidebandPowerMeterManager(**self._ip_block_props(f"FS{i}WidebandPowerMeter")) for i in range(1, 27)},
+            **{
+                band_group: WidebandPowerMeterManager(firmware_api_class=VccGrpcClient, **self._ip_block_props(f"{band_group.value.upper()}WidebandPowerMeter"))
+                for band_group in VCCBandGroup
+            },
+            **{i: WidebandPowerMeterManager(firmware_api_class=VccGrpcClient, **self._ip_block_props(f"FS{i}WidebandPowerMeter")) for i in range(1, 27)},
         }
 
         return [
@@ -788,6 +808,10 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     #         task_abort_event (:obj:`Event | None`, optional): An event representing whether or not the task has aborted.
     #             Default is None.
     #     """
+    #     task_callback(status=TaskStatus.IN_PROGRESS)
+    #     if self.task_abort_event_is_set("ConfigureScan", task_callback, task_abort_event):
+    #         return
+
     #     try:
     #         headrooms = [3.0]
     #         transaction_id = None
@@ -939,6 +963,10 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         """ConfigureVCCBite command implementation for VCC All bands controller,
         to handle task management as well as error handling.
         """
+        task_callback(status=TaskStatus.IN_PROGRESS)
+        if self.task_abort_event_is_set("ConfigureScan", task_callback, task_abort_event):
+            return
+
         try:
             configure_vcc_bite_argin = VCCAllBandsConfigureVCCBiteArgin.from_validated_json(
                 argin,
@@ -991,6 +1019,10 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         """DeconfigureVCCBite command implementation for VCC All bands controller,
         to handle task management as well as error handling.
         """
+        task_callback(status=TaskStatus.IN_PROGRESS)
+        if self.task_abort_event_is_set("ConfigureScan", task_callback, task_abort_event):
+            return
+
         try:
             deconfigure_vcc_bite_argin = VCCAllBandsDeconfigureVCCBiteArgin.from_validated_json(argin)
             transaction_id = deconfigure_vcc_bite_argin.transaction_id
