@@ -1,8 +1,7 @@
 import pytest
 from ska_mid_cbf_fhs_common import MPFloat
 
-from ska_mid_cbf_fhs_vcc.helpers.power_measurement import VCCXYPowerAccumulator
-from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import VCCPowerMeasurement, VCCXYPowerMeasurements
+from ska_mid_cbf_fhs_vcc.helpers.power_measurement import VCCPowerMeasurement, VCCXYPowerAccumulator, VCCXYPowerMeasurements
 
 
 class TestVCCPowerAccumulation:

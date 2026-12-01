@@ -39,11 +39,6 @@ class B123VccOsppfbChannelizerManager(BaseIPBlockManager[B123VccOsppfbChannelize
     """B123 VCC IP block manager."""
 
     @property
-    def config_dataclass(self) -> type[B123VccOsppfbChannelizerConfig]:
-        """:obj:`type[B123VccOsppfbChannelizerConfig]`: The configuration dataclass for the B123 VCC."""
-        return B123VccOsppfbChannelizerConfig
-
-    @property
     def status_dataclass(self) -> type[B123VccOsppfbChannelizerStatus]:
         """:obj:`type[B123VccOsppfbChannelizerStatus]`: The status dataclass for the B123 VCC."""
         return B123VccOsppfbChannelizerStatus

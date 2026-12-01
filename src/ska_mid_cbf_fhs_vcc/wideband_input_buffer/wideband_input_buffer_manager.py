@@ -63,11 +63,6 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
     """Wideband Input Buffer IP block manager."""
 
     @property
-    def config_dataclass(self) -> type[WidebandInputBufferConfig]:
-        """:obj:`type[WidebandInputBufferConfig]`: The configuration dataclass for the Wideband Input Buffer."""
-        return WidebandInputBufferConfig
-
-    @property
     def status_dataclass(self) -> type[WidebandInputBufferStatus]:
         """:obj:`type[WidebandInputBufferStatus]`: The status dataclass for the Wideband Input Buffer."""
         return WidebandInputBufferStatus
@@ -193,14 +188,11 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         self,
         expected_value: Any,
         actual_value: Any,
-        success_msg: str | None = None,
         failure_msg: str | None = None,
         health_on_success: HealthState = HealthState.OK,
         health_on_failure: HealthState = HealthState.FAILED,
     ) -> HealthState:
         if expected_value == actual_value:
-            if success_msg:
-                self.logger.info(success_msg)
             return health_on_success
         if failure_msg:
             self.logger.error(failure_msg)

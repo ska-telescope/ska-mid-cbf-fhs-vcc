@@ -19,11 +19,6 @@ class WidebandFrequencyShifterManager(BaseIPBlockManager[WidebandFrequencyShifte
     """Wideband Frequency Shifter IP block manager."""
 
     @property
-    def config_dataclass(self) -> type[WidebandFrequencyShifterConfig]:
-        """:obj:`type[WidebandFrequencyShifterConfig]`: The configuration dataclass for the Wideband Frequency Shifter."""
-        return WidebandFrequencyShifterConfig
-
-    @property
     def status_dataclass(self) -> type[WidebandFrequencyShifterStatus]:
         """:obj:`type[WidebandFrequencyShifterStatus]`: The status dataclass for the Wideband Frequency Shifter."""
         return WidebandFrequencyShifterStatus

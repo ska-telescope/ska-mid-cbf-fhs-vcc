@@ -10,7 +10,7 @@ from unittest import mock
 import pytest
 import tango
 from assertpy import assert_that
-from ska_control_model import HealthState, ResultCode
+from ska_control_model import HealthState, ResultCode, SimulationMode
 from ska_control_model.future import AdminMode
 from ska_mid_cbf_fhs_common import (
     LONG_RUNNING_COMMAND_RESULT_BUFFER_DEFAULT_MAX_SIZE,
@@ -18,6 +18,7 @@ from ska_mid_cbf_fhs_common import (
     DeviceTestUtils,
     FhsState,
     FloatLike,
+    NonBlockingFunction,
     gain_linear_to_db,
     power_linear_to_db,
 )
@@ -25,6 +26,7 @@ from ska_tango_testing.harness import TangoTestHarnessContext
 from ska_tango_testing.integration import TangoEventTracer
 from tango import DevState
 
+from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager import VCCAllBandsComponentManager
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_device import VCCAllBandsController
 
 EVENT_TIMEOUT = 30
@@ -188,6 +190,63 @@ class TestVCCAllBandsController:
     def test_init(self, vcc_all_bands_device: tango.DeviceProxy):
         assert vcc_all_bands_device.state() == DevState.ON
 
+    def test_init_fw_mode_ok(self, logger):
+        with (
+            mock.patch("ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VccDriverGRPCClient"),
+            mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VccControllerGRPCClient") as mock_ctrl_grpc_client,
+            mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_maps"),
+            mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_managers"),
+            mock.patch("json.loads"),
+        ):
+            mock_device = mock.MagicMock(spec=VCCAllBandsController)
+            mock_device.ip_blocks = b64encode(b"{}")
+            mock_device.device_id = 1
+            _ = VCCAllBandsComponentManager(
+                device=mock_device,
+                logger=logger,
+                simulation_mode=SimulationMode.FALSE,
+                emulation_mode=False,
+                create_log_file=False,
+            )
+            mock_ctrl_grpc_client.assert_called()
+
+    def test_init_missing_vcc_product_path(self, logger):
+        with (
+            mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_maps"),
+            mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_managers"),
+            mock.patch("json.loads"),
+            mock.patch.dict(os.environ, {"VCC_PRODUCT_PATH": "tests/test_data/ip_block_status/"}),
+            pytest.raises(RuntimeError),
+        ):
+            mock_device = mock.MagicMock(spec=VCCAllBandsController)
+            mock_device.ip_blocks = b64encode(b"{}")
+            mock_device.device_id = 1
+            _ = VCCAllBandsComponentManager(
+                device=mock_device,
+                logger=logger,
+                simulation_mode=SimulationMode.TRUE,
+                emulation_mode=False,
+                create_log_file=False,
+            )
+
+    def test_init_invalid_vlan_mapping_key(self, logger):
+        with (
+            mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_maps"),
+            mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_managers"),
+            mock.patch("json.loads"),
+            pytest.raises(KeyError),
+        ):
+            mock_device = mock.MagicMock(spec=VCCAllBandsController)
+            mock_device.ip_blocks = b64encode(b"{}")
+            mock_device.device_id = 99999999
+            _ = VCCAllBandsComponentManager(
+                device=mock_device,
+                logger=logger,
+                simulation_mode=SimulationMode.TRUE,
+                emulation_mode=False,
+                create_log_file=False,
+            )
+
     def test_admin_mode_online(self, vcc_all_bands_device: tango.DeviceProxy):
         assert vcc_all_bands_device.adminMode == AdminMode.ONLINE
 
@@ -195,6 +254,15 @@ class TestVCCAllBandsController:
         assert vcc_all_bands_device.read_attribute("bitErrorRate").value >= 0
         assert len(vcc_all_bands_device.read_attribute("vlanLookup").value) > 0
         assert len(vcc_all_bands_device.read_attribute("widebandLabels").value) == 3
+
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager.current_power",
+            new_callable=mock.PropertyMock,
+            return_value={},
+            create=True,
+        ):
+            assert vcc_all_bands_device.read_attribute("widebandPower1").value[0][0] == 0.0
+            assert vcc_all_bands_device.read_attribute("widebandPower2").value[0][0] == 0.0
 
     def test_configure_scan(
         self,
@@ -311,7 +379,7 @@ class TestVCCAllBandsController:
         with (
             mock.patch(
                 "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferManager.stop",
-                return_value=1,
+                return_value=mock.MagicMock(NonBlockingFunction, await_result=lambda: 1),
             ),
             mock.patch(
                 "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._sample_rate",

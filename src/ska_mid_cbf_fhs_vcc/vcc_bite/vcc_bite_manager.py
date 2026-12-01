@@ -4,7 +4,7 @@ from enum import IntEnum
 from ska_control_model import SimulationMode
 from ska_mid_cbf_fhs_common import FhsDataclass, UInt32, UInt64
 
-from ska_mid_cbf_fhs_vcc.grpc.vcc_grpc_client import VccGrpcClient
+from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import VCCAllBandsConfigureVCCBiteArgin, VCCAllBandsDeconfigureVCCBiteArgin
 from ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_simulator import (
     GaussianNoiseDriverSimulator,
@@ -159,15 +159,15 @@ class VCCBiteManager:
         self.grpc_port = grpc_port
         self.card_name = card_name
         self.receptor_id = receptor_id
-        self._vcc_source_select_apis: list[VCCSourceSelectSimulator | VccGrpcClient] = []
-        self._vcc_bite_apis: list[VCCBiteSimulator | VccGrpcClient] = []
-        self._vcc_bite_tone_gen_apis: list[VCCBiteToneGenSimulator | VccGrpcClient] = []
-        self._gaussian_noise_driver_x_apis: list[GaussianNoiseDriverSimulator | VccGrpcClient] = []
-        self._noise_diode_driver_x_apis: list[NoiseDiodeSimulator | VccGrpcClient] = []
-        self._gaussian_noise_driver_y_apis: list[GaussianNoiseDriverSimulator | VccGrpcClient] = []
-        self._noise_diode_driver_y_apis: list[NoiseDiodeSimulator | VccGrpcClient] = []
-        self._polarization_coupler_apis: list[PolarizationCouplerSimulator | VccGrpcClient] = []
-        self._spfrx_packetizer_apis: list[SPFRxPacketizerSimulator | VccGrpcClient] = []
+        self._vcc_source_select_apis: list[VCCSourceSelectSimulator | VccDriverGRPCClient] = []
+        self._vcc_bite_apis: list[VCCBiteSimulator | VccDriverGRPCClient] = []
+        self._vcc_bite_tone_gen_apis: list[VCCBiteToneGenSimulator | VccDriverGRPCClient] = []
+        self._gaussian_noise_driver_x_apis: list[GaussianNoiseDriverSimulator | VccDriverGRPCClient] = []
+        self._noise_diode_driver_x_apis: list[NoiseDiodeSimulator | VccDriverGRPCClient] = []
+        self._gaussian_noise_driver_y_apis: list[GaussianNoiseDriverSimulator | VccDriverGRPCClient] = []
+        self._noise_diode_driver_y_apis: list[NoiseDiodeSimulator | VccDriverGRPCClient] = []
+        self._polarization_coupler_apis: list[PolarizationCouplerSimulator | VccDriverGRPCClient] = []
+        self._spfrx_packetizer_apis: list[SPFRxPacketizerSimulator | VccDriverGRPCClient] = []
 
         if self._simulation_mode == SimulationMode.TRUE:
             self._vcc_source_select_apis.append(VCCSourceSelectSimulator(f"{self.card_name}_receptor{self.receptor_id}_source_select", self.logger))
@@ -188,7 +188,7 @@ class VCCBiteManager:
         else:
             # Firmware Mode
             self._vcc_source_select_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_source_select_driver",
                     self.logger,
                     self.grpc_host,
@@ -196,7 +196,7 @@ class VCCBiteManager:
                 )
             )
             self._vcc_bite_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_bite_control_driver",
                     self.logger,
                     self.grpc_host,
@@ -204,7 +204,7 @@ class VCCBiteManager:
                 ),
             )
             self._vcc_bite_tone_gen_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_bite_tone_gen_driver",
                     self.logger,
                     self.grpc_host,
@@ -212,7 +212,7 @@ class VCCBiteManager:
                 ),
             )
             self._gaussian_noise_driver_x_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_bite_noise_gen_polX_driver",
                     self.logger,
                     self.grpc_host,
@@ -220,7 +220,7 @@ class VCCBiteManager:
                 ),
             )
             self._gaussian_noise_driver_y_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_bite_noise_gen_polY_driver",
                     self.logger,
                     self.grpc_host,
@@ -228,7 +228,7 @@ class VCCBiteManager:
                 ),
             )
             self._noise_diode_driver_x_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_bite_noise_diode_polX_driver",
                     self.logger,
                     self.grpc_host,
@@ -236,7 +236,7 @@ class VCCBiteManager:
                 ),
             )
             self._noise_diode_driver_y_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_bite_noise_diode_polY_driver",
                     self.logger,
                     self.grpc_host,
@@ -245,7 +245,7 @@ class VCCBiteManager:
             )
 
             self._polarization_coupler_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_bite_polarization_coupler_driver",
                     self.logger,
                     self.grpc_host,
@@ -254,7 +254,7 @@ class VCCBiteManager:
             )
 
             self._spfrx_packetizer_apis.append(
-                VccGrpcClient(
+                VccDriverGRPCClient(
                     f"{self.card_name}_receptor{self.receptor_id}_bite_spfrx_packetizer_driver",
                     self.logger,
                     self.grpc_host,

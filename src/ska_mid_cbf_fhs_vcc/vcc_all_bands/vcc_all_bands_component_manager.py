@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import os
 import textwrap
-import time
 from collections.abc import Callable
 from math import lcm
 from threading import Event
@@ -32,9 +31,18 @@ from ska_mid_cbf_fhs_vcc.b123_vcc_osppfb_channelizer.b123_vcc_osppfb_channelizer
     B123VccOsppfbChannelizerManager,
 )
 from ska_mid_cbf_fhs_vcc.frequency_slice_selection.frequency_slice_selection_manager import FrequencySliceSelectionConfig, FrequencySliceSelectionManager
-from ska_mid_cbf_fhs_vcc.grpc.vcc_grpc_client import VccGrpcClient
+from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client import VccControllerGRPCClient
+from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client_protocol import VccControllerGRPCClientProtocol
+from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client_sim import VccControllerGRPCClientSim
+from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
 from ska_mid_cbf_fhs_vcc.helpers.frequency_band_enums import FrequencyBandEnum, VCCBandGroup, freq_band_dict
-from ska_mid_cbf_fhs_vcc.helpers.power_measurement import VCCXYPowerAccumulator
+from ska_mid_cbf_fhs_vcc.helpers.power_measurement import (
+    VCCPowerMeasurement,
+    VCCPowerMeasurementResponse,
+    VCCXYAveragedPowerMeasurements,
+    VCCXYPowerAccumulator,
+    VCCXYPowerMeasurements,
+)
 from ska_mid_cbf_fhs_vcc.packet_validation.packet_validation_manager import PacketValidationManager
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.schemas.configure_scan import vcc_all_bands_configure_scan_schema
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.schemas.configure_vcc_bite import vcc_all_bands_configure_vcc_bite_schema
@@ -44,10 +52,6 @@ from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import (
     VCCAllBandsConfigureVCCBiteArgin,
     VCCAllBandsDeconfigureVCCBiteArgin,
     VCCAllBandsGoToIdleArgin,
-    VCCPowerMeasurement,
-    VCCPowerMeasurementResponse,
-    VCCXYAveragedPowerMeasurements,
-    VCCXYPowerMeasurements,
 )
 from ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager import VCCBiteManager, VCCSourceSelect
 from ska_mid_cbf_fhs_vcc.vcc_stream_merge.vcc_stream_merge_manager import VCCStreamMergeConfig, VCCStreamMergeConfigureArgin, VCCStreamMergeManager
@@ -116,6 +120,9 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     """:obj:`dict[VCCBandGroup | int, WidebandPowerMeterManager]`: Dictionary containing the IP block managers
     for all Wideband Power Meters, mapped by either band group (B123, etc) or FS index (1 to 26)."""
 
+    ctrl_grpc_client: VccControllerGRPCClientProtocol
+    """:obj:`VccControllerGRPCClientProtocol`: The controller level GRPC client (or simulator)."""
+
     vcc_bite_manager: VCCBiteManager
     """:obj:`VCCBiteManager`: The manager object for VCC Bite"""
 
@@ -183,7 +190,16 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         self.device = device
         self._vcc_id = self.device.device_id
 
-        self.log_debug(f"LRC Result Buffer Size: {self.long_running_command_result_buffer.max_size}")
+        if (simulation_mode is SimulationMode.TRUE) or emulation_mode:
+            self.ctrl_grpc_client = VccControllerGRPCClientSim(
+                logger=logger,
+            )
+        else:
+            self.ctrl_grpc_client = VccControllerGRPCClient(
+                logger=logger,
+                host=str(self.device.grpc_host),
+                port=str(self.device.grpc_port),
+            )
 
         self.vcc_bite_manager = VCCBiteManager(
             logger=logger,
@@ -247,21 +263,29 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     def _init_ip_block_managers(self) -> list[BaseIPBlockManager[Any, Any]]:
         """Instantiate all the IP block managers for the VCC controller."""
 
-        self.ethernet_200g = FtileEthernetManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("Ethernet200Gb", additional_props=["ethernet_mode"]))
-        self.b123_vcc = B123VccOsppfbChannelizerManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("B123VccOsppfbChannelizer"))
-        self.frequency_slice_selection = FrequencySliceSelectionManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("FrequencySliceSelection"))
-        self.packet_validation = PacketValidationManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("PacketValidation"))
-        self.wideband_frequency_shifter = WidebandFrequencyShifterManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("WidebandFrequencyShifter"))
-        self.wideband_input_buffer = WidebandInputBufferManager(firmware_api_class=VccGrpcClient, **self._ip_block_props("WidebandInputBuffer"))
+        self.ethernet_200g = FtileEthernetManager(
+            firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("Ethernet200Gb", additional_props=["ethernet_mode"])
+        )
+        self.b123_vcc = B123VccOsppfbChannelizerManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("B123VccOsppfbChannelizer"))
+        self.frequency_slice_selection = FrequencySliceSelectionManager(
+            firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("FrequencySliceSelection")
+        )
+        self.packet_validation = PacketValidationManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("PacketValidation"))
+        self.wideband_frequency_shifter = WidebandFrequencyShifterManager(
+            firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("WidebandFrequencyShifter")
+        )
+        self.wideband_input_buffer = WidebandInputBufferManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("WidebandInputBuffer"))
         self.vcc_stream_merges: dict[int, VCCStreamMergeManager] = {
-            i: VCCStreamMergeManager(firmware_api_class=VccGrpcClient, **self._ip_block_props(f"VCCStreamMerge{i}")) for i in range(1, 3)
+            i: VCCStreamMergeManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props(f"VCCStreamMerge{i}")) for i in range(1, 3)
         }
         self.wideband_power_meters: dict[VCCBandGroup | int, WidebandPowerMeterManager] = {
             **{
-                band_group: WidebandPowerMeterManager(firmware_api_class=VccGrpcClient, **self._ip_block_props(f"{band_group.value.upper()}WidebandPowerMeter"))
+                band_group: WidebandPowerMeterManager(
+                    firmware_api_class=VccDriverGRPCClient, **self._ip_block_props(f"{band_group.value.upper()}WidebandPowerMeter")
+                )
                 for band_group in VCCBandGroup
             },
-            **{i: WidebandPowerMeterManager(firmware_api_class=VccGrpcClient, **self._ip_block_props(f"FS{i}WidebandPowerMeter")) for i in range(1, 27)},
+            **{i: WidebandPowerMeterManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props(f"FS{i}WidebandPowerMeter")) for i in range(1, 27)},
         }
 
         return [
@@ -1112,7 +1136,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 self.log_error(f"Deconfiguration of VCC Stream Merge {i} failed.", transaction_id)
                 raise RuntimeError(f"Deconfiguration of VCC Stream Merge {i} failed.")
 
-        self.log_info("Sucessfully deconfigured all IP Blocks", transaction_id)
+        self.log_info("Successfully deconfigured all IP Blocks", transaction_id)
 
     def _create_power_meter_polling_thread(self) -> None:
         """Create the polling thread which retrieves power measurements from the various power meters."""
@@ -1147,35 +1171,14 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         if self.configuration_state is not FhsState.CONFIGURED:
             return
 
-        if self.emulation_mode or self.simulation_mode is SimulationMode.TRUE:
-            power_measurements_response = self._read_simulated_emulated_power()
+        power_measurements_response: VCCPowerMeasurementResponse | None = None
+        if self.emulation_mode:
+            power_measurements_response = self._read_emulated_power()
         else:
-            # TODO: placeholder, get from gRPC
-            power_measurements_response: VCCPowerMeasurementResponse = VCCPowerMeasurementResponse(
-                b123=VCCXYPowerMeasurements(
-                    x=VCCPowerMeasurement(total=1.0, nd_off=1.0, nd_on=1.0),
-                    y=VCCPowerMeasurement(total=1.0, nd_off=1.0, nd_on=1.0),
-                    weight=1.0,
-                ),
-                b45a=VCCXYPowerMeasurements(
-                    x=VCCPowerMeasurement(total=1.0, nd_off=1.0, nd_on=1.0),
-                    y=VCCPowerMeasurement(total=1.0, nd_off=1.0, nd_on=1.0),
-                    weight=1.0,
-                ),
-                b5b=VCCXYPowerMeasurements(
-                    x=VCCPowerMeasurement(total=1.0, nd_off=1.0, nd_on=1.0),
-                    y=VCCPowerMeasurement(total=1.0, nd_off=1.0, nd_on=1.0),
-                    weight=1.0,
-                ),
-                fs={
-                    1: VCCXYPowerMeasurements(
-                        x=VCCPowerMeasurement(total=1.0, nd_off=1.0, nd_on=1.0),
-                        y=VCCPowerMeasurement(total=1.0, nd_off=1.0, nd_on=1.0),
-                        weight=1.0,
-                    ),
-                },
-                timestamp=int(time.time()),
-            )
+            power_measurements_response = self.ctrl_grpc_client.read_power()
+        if power_measurements_response is None:
+            self.log_error("Failed to retrieve power measurements: response was None.")
+            return
 
         # increment counter BEFORE using it so that the averaging is not triggered on the very first measurement (except PMs with itvl=1)
         self._power_meter_poll_count = (self._power_meter_poll_count + 1) % self._power_meter_poll_reset
@@ -1205,8 +1208,8 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 xy_avg_power_db.apply_gain(self.fs_gains[0][power_meter_id - 1], self.fs_gains[1][power_meter_id - 1])
             self.current_power[power_meter_id] = xy_avg_power_db
 
-    def _read_simulated_emulated_power(self) -> VCCPowerMeasurementResponse:
-        """Read power measurements from all power meter simulators or emulators.
+    def _read_emulated_power(self) -> VCCPowerMeasurementResponse:  # pragma: no cover
+        """Read power measurements from all power meter emulators.
 
         Note that while this should technically also work when using FW,
         the gRPC controller has a built-in `read_power()` method which does the same thing

@@ -1,6 +1,6 @@
 import pytest
 
-from ska_mid_cbf_fhs_vcc.grpc.vcc_grpc_client import VccGrpcClient
+from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
 from ska_mid_cbf_fhs_vcc.packet_validation.packet_validation_manager import PacketValidationConfig, PacketValidationManager
 
 
@@ -15,7 +15,7 @@ class TestPacketValidation:
             bitstream_id="n/a",
             bitstream_version="n/a",
             firmware_ip_block_id="n/a",
-            firmware_api_class=VccGrpcClient,
+            firmware_api_class=VccDriverGRPCClient,
             grpc_host="0.0.0.0",
             grpc_port="50051",
             create_log_file=False,

@@ -44,11 +44,6 @@ class PacketValidationManager(BaseIPBlockManager[PacketValidationConfig, PacketV
     """Packet Validation IP block manager."""
 
     @property
-    def config_dataclass(self) -> type[PacketValidationConfig]:
-        """:obj:`type[PacketValidationConfig]`: The configuration dataclass for the Packet Validation block."""
-        return PacketValidationConfig
-
-    @property
     def status_dataclass(self) -> type[PacketValidationStatus]:
         """:obj:`type[PacketValidationStatus]`: The status dataclass for the Packet Validation block."""
         return PacketValidationStatus

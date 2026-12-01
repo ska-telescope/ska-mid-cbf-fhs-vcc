@@ -13,7 +13,7 @@ class TestVCCAllBandsConfigureVCCBiteSchema:
 
         jsonschema.validate(event_json, vcc_all_bands_configure_vcc_bite_schema)
 
-    def test_vcc_all_bands_config_dataclass_matches_schema(self):
+    def test_vcc_all_bands_configure_vcc_bite_dataclass_matches_schema(self):
         with open("tests/test_data/command_inputs/configure_vcc_bite.json") as event_json_file:
             event_json_str = event_json_file.read()
         # Assert implicitly that the following does not error (i.e. from type mismatch, missing value, etc)

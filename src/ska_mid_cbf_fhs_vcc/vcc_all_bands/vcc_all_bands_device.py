@@ -11,8 +11,8 @@ from tango.server import attribute, command, device_property
 
 from ska_mid_cbf_fhs_vcc import release as release_info
 from ska_mid_cbf_fhs_vcc.helpers.frequency_band_enums import FrequencyBandEnum, VCCBandGroup
+from ska_mid_cbf_fhs_vcc.helpers.power_measurement import VCCAveragedPowerMeasurement
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager import VCCAllBandsComponentManager
-from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import VCCAveragedPowerMeasurement
 
 
 class VCCAllBandsController(

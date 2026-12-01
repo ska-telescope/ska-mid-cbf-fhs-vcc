@@ -4,12 +4,16 @@ from unittest import mock
 import pytest
 from ska_control_model import HealthState
 
-from ska_mid_cbf_fhs_vcc.grpc.vcc_grpc_client import VccGrpcClient
+from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
 from ska_mid_cbf_fhs_vcc.wideband_input_buffer.constants import (
     BER_DEGRADED_THRESHOLD,
     BER_FAILED_THRESHOLD,
 )
-from ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager import WidebandInputBufferConfig, WidebandInputBufferManager
+from ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager import (
+    WidebandInputBufferConfig,
+    WidebandInputBufferManager,
+    WidebandInputBufferStatus,
+)
 
 
 class TestWidebandInputBuffer:
@@ -26,7 +30,7 @@ class TestWidebandInputBuffer:
             health_monitor_poll_interval=1,
             update_health_state_callback=lambda *_: None,
             create_log_file=False,
-            firmware_api_class=VccGrpcClient,
+            firmware_api_class=VccDriverGRPCClient,
             grpc_host="0.0.0.0",
             grpc_port="50051",
         )
@@ -68,6 +72,12 @@ class TestWidebandInputBuffer:
         """Test the stop method of the Wideband Input Buffer."""
         result = wideband_input_buffer.stop().await_result()
         assert result == 0, f"Expected return code 0, got {result}"
+
+    def test_stop_failed(self, wideband_input_buffer: WidebandInputBufferManager):
+        """Test the stop method of the Wideband Input Buffer."""
+        with mock.patch("ska_mid_cbf_fhs_common.BaseMonitoringIPBlockManager.stop", return_value=1):
+            result = wideband_input_buffer.stop().await_result()
+            assert result == 1, f"Expected return code 1, got {result}"
 
     def test_register_polling_healthstate_ok(self, wideband_input_buffer: WidebandInputBufferManager):
         with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
@@ -275,3 +285,33 @@ class TestWidebandInputBuffer:
 
             assert wideband_input_buffer.bit_error_rate >= BER_FAILED_THRESHOLD
             assert health_state.value is HealthState.FAILED.value
+
+    def test_calculate_ber_healthstate_invalid_band(self, wideband_input_buffer: WidebandInputBufferManager):
+        bad_status = WidebandInputBufferStatus.from_dict(
+            {
+                "receive_enable": True,
+                "packet_error": False,
+                "packet_drop": False,
+                "link_failure": False,
+                "buffer_overflow": False,
+                "error": False,
+                "firmware_band": 1,
+                "stream_rate": 1500000,
+                "packet_rate": 1500000,
+                "noise_diode_transition_holdoff_count": 1,
+                "packet_error_count": 0,
+                "packet_drop_count": 0,
+                "loss_of_signal_seconds": 0,
+                "meta_ethertype": 1,
+                "meta_dish_id": 1,
+                "meta_band_id": 9,
+                "meta_utc_time_code": 0,
+                "meta_transport_sample_rate": 3960000000,
+                "meta_hardware_source_id": 0,
+                "rx_packet_rate": 1500000,
+                "rx_sample_rate": 3960000000,
+            }
+        )
+
+        with pytest.raises(RuntimeError):
+            wideband_input_buffer.calculate_ber_healthstate(bad_status)

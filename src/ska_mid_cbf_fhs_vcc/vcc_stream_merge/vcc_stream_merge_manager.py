@@ -41,11 +41,6 @@ class VCCStreamMergeManager(BaseIPBlockManager[VCCStreamMergeConfig, VCCStreamMe
     """VCC Stream Merge IP block manager."""
 
     @property
-    def config_dataclass(self) -> type[VCCStreamMergeConfig]:
-        """:obj:`type[VCCStreamMergeConfig]`: The configuration dataclass for the VCC Stream Merge block."""
-        return VCCStreamMergeConfig
-
-    @property
     def status_dataclass(self) -> type[VCCStreamMergeStatus]:
         """:obj:`type[VCCStreamMergeStatus]`: The status dataclass for the VCC Stream Merge block."""
         return VCCStreamMergeStatus
