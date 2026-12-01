@@ -195,8 +195,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         )
         self.vcc_source_select = VCCSourceSelect.ETHERNET_200GB
 
-        self._sample_rate = 0
-
         self.admin_mode_online_check = VccAdminOnline(
             logger=self.logger,
             simulation_mode=(self.simulation_mode is SimulationMode.TRUE),
@@ -232,9 +230,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         self.current_power: dict[VCCBandGroup | int, VCCXYAveragedPowerMeasurements] = {}
 
         self._create_power_meter_polling_thread()
-
-        self.vcc_bite_manager = VCCBiteManager(logger=logger)
-        self.vcc_source_select = VCCSourceSelect.ETHERNET_200GB
 
         self.vlan_lookup = {}
         vlan_mapping_file = os.getenv("VCC_PRODUCT_PATH", "/app/mnt/vcc") + "/vcc-product-definitions.yaml"

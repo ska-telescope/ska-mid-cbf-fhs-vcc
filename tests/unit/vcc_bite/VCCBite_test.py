@@ -55,7 +55,7 @@ class TestVCCBite:
         return vcc_bite.configure(VCCAllBandsConfigureVCCBiteArgin.from_validated_json(config_json))
 
     def test_init_fw_mode_ok(self, logger):
-        with mock.patch("ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.FirmwareApi"):
+        with mock.patch("ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VccGrpcClient"):
             _ = VCCBiteManager(
                 logger=logger,
                 grpc_host="0.0.0.0",
@@ -75,9 +75,9 @@ class TestVCCBite:
             ("VCCBiteSimulator", [1]),
             ("VCCBiteToneGenSimulator", [1]),
             ("GaussianNoiseDriverSimulator", [1]),
-            ("GaussianNoiseDriverSimulator", [0, 0, 0, 1]),
+            ("GaussianNoiseDriverSimulator", [0, 1]),
             ("NoiseDiodeSimulator", [1]),
-            ("NoiseDiodeSimulator", [0, 0, 0, 1]),
+            ("NoiseDiodeSimulator", [0, 1]),
             ("PolarizationCouplerSimulator", [1]),
             ("SPFRxPacketizerSimulator", [1]),
         ],
@@ -101,6 +101,16 @@ class TestVCCBite:
         result = vcc_bite.deconfigure()
         assert result == 0, f"Expected return code 0, got {result}"
 
+    def test_deconfigure_stop_failed(self, vcc_bite: VCCBiteManager):
+        """Test the deconfigure method of the VCC Bite."""
+        self.test_configure(vcc_bite)
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VCCBiteManager.stop",
+            return_value=1,
+        ):
+            result = vcc_bite.deconfigure()
+            assert result == 1, f"Expected return code 1, got {result}"
+
     @pytest.mark.parametrize(
         ("patch_class", "side_effect"),
         [
@@ -108,9 +118,9 @@ class TestVCCBite:
             ("VCCBiteSimulator", [1]),
             ("VCCBiteToneGenSimulator", [1]),
             ("GaussianNoiseDriverSimulator", [1]),
-            ("GaussianNoiseDriverSimulator", [0, 0, 0, 1]),
+            ("GaussianNoiseDriverSimulator", [0, 1]),
             ("NoiseDiodeSimulator", [1]),
-            ("NoiseDiodeSimulator", [0, 0, 0, 1]),
+            ("NoiseDiodeSimulator", [0, 1]),
             ("PolarizationCouplerSimulator", [1]),
             ("SPFRxPacketizerSimulator", [1]),
         ],
@@ -140,9 +150,9 @@ class TestVCCBite:
             ("VCCBiteSimulator", [1]),
             ("VCCBiteToneGenSimulator", [1]),
             ("GaussianNoiseDriverSimulator", [1]),
-            ("GaussianNoiseDriverSimulator", [0, 0, 0, 1]),
+            ("GaussianNoiseDriverSimulator", [0, 1]),
             ("NoiseDiodeSimulator", [1]),
-            ("NoiseDiodeSimulator", [0, 0, 0, 1]),
+            ("NoiseDiodeSimulator", [0, 1]),
             ("PolarizationCouplerSimulator", [1]),
             ("SPFRxPacketizerSimulator", [1]),
         ],
@@ -173,9 +183,9 @@ class TestVCCBite:
             ("VCCBiteSimulator", [1]),
             ("VCCBiteToneGenSimulator", [1]),
             ("GaussianNoiseDriverSimulator", [1]),
-            ("GaussianNoiseDriverSimulator", [0, 0, 0, 1]),
+            ("GaussianNoiseDriverSimulator", [0, 1]),
             ("NoiseDiodeSimulator", [1]),
-            ("NoiseDiodeSimulator", [0, 0, 0, 1]),
+            ("NoiseDiodeSimulator", [0, 1]),
             ("PolarizationCouplerSimulator", [1]),
             ("SPFRxPacketizerSimulator", [1]),
         ],
@@ -205,9 +215,9 @@ class TestVCCBite:
             ("VCCBiteSimulator", [None]),
             ("VCCBiteToneGenSimulator", [None]),
             ("GaussianNoiseDriverSimulator", [None]),
-            ("GaussianNoiseDriverSimulator", [{"seed": 0, "mean": 1, "std_dev": 1}] * 3 + [None]),
+            ("GaussianNoiseDriverSimulator", [{"seed": 0, "mean": 1, "std_dev": 1}, None]),
             ("NoiseDiodeSimulator", [None]),
-            ("NoiseDiodeSimulator", [{"sample_rate": 0, "switching_period": 1.0, "seed": 0, "std_dev": 1.0}] * 3 + [None]),
+            ("NoiseDiodeSimulator", [{"sample_rate": 0, "switching_period": 1.0, "seed": 0, "std_dev": 1.0}, None]),
             ("PolarizationCouplerSimulator", [None]),
             ("SPFRxPacketizerSimulator", [None]),
         ],

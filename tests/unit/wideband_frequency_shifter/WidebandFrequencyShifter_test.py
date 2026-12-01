@@ -18,7 +18,7 @@ class TestWidebandFrequencyShifter:
             create_log_file=False,
             firmware_api_class=VccGrpcClient,
             grpc_host="0.0.0.0",
-            grpc_port="50051"
+            grpc_port="50051",
         )
         yield manager
 

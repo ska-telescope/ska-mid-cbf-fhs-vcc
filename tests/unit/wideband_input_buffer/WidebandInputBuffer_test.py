@@ -5,7 +5,6 @@ import pytest
 from ska_control_model import HealthState
 
 from ska_mid_cbf_fhs_vcc.grpc.vcc_grpc_client import VccGrpcClient
-
 from ska_mid_cbf_fhs_vcc.wideband_input_buffer.constants import (
     BER_DEGRADED_THRESHOLD,
     BER_FAILED_THRESHOLD,
@@ -29,7 +28,7 @@ class TestWidebandInputBuffer:
             create_log_file=False,
             firmware_api_class=VccGrpcClient,
             grpc_host="0.0.0.0",
-            grpc_port="50051"
+            grpc_port="50051",
         )
         yield manager
         if manager.health_monitor.is_polling():
@@ -126,7 +125,7 @@ class TestWidebandInputBuffer:
             "meta_transport_sample_rate": 3960000000,
             "meta_hardware_source_id": 0,
             "rx_packet_rate": 1500000,
-            "rx_sample_rate": 3960000000
+            "rx_sample_rate": 3960000000,
         }
 
         with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
@@ -163,13 +162,13 @@ class TestWidebandInputBuffer:
             "packet_drop_count": 0,
             "loss_of_signal_seconds": 0,
             "meta_ethertype": 1,
-            "meta_dish_id": 5,
-            "meta_band_id": 1,
+            "meta_dish_id": 1,
+            "meta_band_id": 5,
             "meta_utc_time_code": 0,
             "meta_transport_sample_rate": 3960000000,
             "meta_hardware_source_id": 0,
             "rx_packet_rate": 1500000,
-            "rx_sample_rate": 3960000000
+            "rx_sample_rate": 3960000000,
         }
 
         with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
@@ -212,9 +211,9 @@ class TestWidebandInputBuffer:
             "meta_transport_sample_rate": 3960000000,
             "meta_hardware_source_id": 0,
             "rx_packet_rate": 1500000,
-            "rx_sample_rate": 3960000000
+            "rx_sample_rate": 3960000000,
         }
-        
+
         with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
             config_json = f.read()
 
@@ -256,7 +255,7 @@ class TestWidebandInputBuffer:
             "meta_transport_sample_rate": 3960000000,
             "meta_hardware_source_id": 0,
             "rx_packet_rate": 1500000,
-            "rx_sample_rate": 3960000000
+            "rx_sample_rate": 3960000000,
         }
 
         with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:

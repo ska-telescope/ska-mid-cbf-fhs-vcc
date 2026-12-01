@@ -48,12 +48,7 @@ midcbf:
     #registry: docker.io/library
     registry: registry.gitlab.com/ska-telescope/ska-mid-cbf/monitor-control/ska-mid-cbf-fhs-vcc
     image: ska-mid-cbf-fhs-vcc
-<<<<<<< HEAD
-    #tag: 0.4.1
-    tag: 0.4.1-dev.c977e47fc
-=======
     tag: 0.7.1
->>>>>>> f643eca3eebe55259c40b53139a3cab7e1820317
     pullPolicy: IfNotPresent
 
 resources:
@@ -159,17 +154,17 @@ vccAllBandsDevice:
           firmware_ip_block_id: "{{.fpgaCardId}}_eth200g_2_driver"
           ethernet_mode: "200GbE"
           health_monitor_poll_interval: "60"
-        Ethernet200Gb_2:
+        Ethernet200Gb_3:
           emulator_ip_block_id: "ethernet_200g_3"
           firmware_ip_block_id: "{{.fpgaCardId}}_eth200g_3_driver"
           ethernet_mode: "200GbE"
           health_monitor_poll_interval: "60"
-        Ethernet200Gb_2:
+        Ethernet200Gb_4:
           emulator_ip_block_id: "ethernet_200g_4"
           firmware_ip_block_id: "{{.fpgaCardId}}_eth200g_4_driver"
           ethernet_mode: "200GbE"
           health_monitor_poll_interval: "60"
-        Ethernet200Gb_2:
+        Ethernet200Gb_5:
           emulator_ip_block_id: "ethernet_200g_5"
           firmware_ip_block_id: "{{.fpgaCardId}}_eth200g_5_driver"
           ethernet_mode: "200GbE"
@@ -312,7 +307,7 @@ vccAllBandsDevice:
         - "{{ .receptorId }}"
 
 # the number of VCCUnit stacks to deploy
-numVccUnits: 2
+numVccUnits: 1
 
 # the top-level stacks, one for every device id. optionally override any property defined in `properties` (if it hasn't been overridden at the device level)
 VCCUnits:

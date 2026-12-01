@@ -273,7 +273,6 @@ class VCCBiteManager:
         )
         for api in self._gaussian_noise_driver_x_apis:
             result = api.configure(gaussian_noise_driver_x_config.to_dict())
-            result = api.configure(gaussian_noise_driver_x_config.to_dict())
             if result == 1:
                 self.logger.error("Could not configure Gaussian Noise Driver X")
                 return result
@@ -283,7 +282,6 @@ class VCCBiteManager:
             std_dev=config.source.noise_info.pol_y.noise_std,
         )
         for api in self._gaussian_noise_driver_y_apis:
-            result = api.configure(gaussian_noise_driver_y_config.to_dict())
             result = api.configure(gaussian_noise_driver_y_config.to_dict())
             if result == 1:
                 self.logger.error("Could not configure Gaussian Noise Driver Y")
@@ -310,7 +308,6 @@ class VCCBiteManager:
         )
         for api in self._polarization_coupler_apis:
             result = api.configure(config=polarization_coupler_config.to_dict())
-            result = api.configure(config=polarization_coupler_config.to_dict())
             if result == 1:
                 self.logger.error("Could not configure Polarization Coupler")
                 return result
@@ -331,7 +328,6 @@ class VCCBiteManager:
             noise_diode_rising_holdoff_b=0.0,
         )
         for api in self._spfrx_packetizer_apis:
-            result = api.configure(config=spfrx_packetizer_config.to_dict())
             result = api.configure(config=spfrx_packetizer_config.to_dict())
             if result == 1:
                 self.logger.error("Could not configure SPFRx Packetizer")
@@ -395,8 +391,12 @@ class VCCBiteManager:
         config_dict = {}
         if config is not None:
             config_dict = config.to_dict()
-        # stop the deconfigure the ip blocks
+
+        # stop before deconfiguring the ip blocks
         result = self.stop()
+        if result == 1:
+            self.logger.error("Could not stop IP blocks before deconfigure()")
+            return result
 
         # VCC Source Select
         for api in self._vcc_source_select_apis:

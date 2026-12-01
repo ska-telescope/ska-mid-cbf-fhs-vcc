@@ -34,27 +34,29 @@ class WidebandInputBufferConfig(FhsDataclass):
 # status class that will be populated by the APIs and returned to provide the status of the Wideband Input Buffer
 ##
 class WidebandInputBufferStatus(FhsDataclass):
-    receive_enable: bool
+    receive_enable: bool = False  # TODO: remove default once emulator status updated
     packet_error: bool
     packet_drop: bool
     link_failure: bool
     buffer_overflow: bool
     error: bool
-    firmware_band: UInt32
-    stream_rate: UInt32
-    packet_rate: UInt32
-    noise_diode_transition_holdoff_count: UInt32
+    firmware_band: UInt32 = 0  # TODO: remove default once emulator status updated
+    stream_rate: UInt32 = 0  # TODO: remove default once emulator status updated
+    packet_rate: UInt32 = 0  # TODO: remove default once emulator status updated
+    noise_diode_transition_holdoff_count: UInt32 = 0  # TODO: remove default once emulator status updated
     packet_error_count: UInt32
     packet_drop_count: UInt32
+    loss_of_signal: UInt32 = 0  # TODO: completely remove once emulator status updated
     loss_of_signal_seconds: UInt32
-    meta_ethertype: UInt32
+    meta_ethertype: UInt32 = 0  # TODO: remove default once emulator status updated
     meta_dish_id: UInt32
     meta_band_id: UInt32
-    meta_utc_time_code: UInt32
+    meta_utc_time_code: UInt32 = 0  # TODO: remove default once emulator status updated
     meta_transport_sample_rate: UInt64
-    meta_hardware_source_id: UInt64
+    meta_hardware_source_id: UInt64 = 0  # TODO: remove default once emulator status updated
     rx_packet_rate: UInt32
     rx_sample_rate: UInt32
+    expected_sample_rate: UInt32 = 0  # TODO: completely remove once emulator status updated
 
 
 class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBufferConfig, WidebandInputBufferStatus]):
