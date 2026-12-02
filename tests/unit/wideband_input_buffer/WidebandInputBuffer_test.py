@@ -12,7 +12,7 @@ from ska_mid_cbf_fhs_vcc.wideband_input_buffer.constants import (
 
 class TestWidebandInputBuffer:
 
-    @pytest.fixture(scope="class")
+    @pytest.fixture(scope="function")
     def wideband_input_buffer(self):
         """Fixture to set up the Wideband Input Buffer."""
         manager = WidebandInputBufferManager(
@@ -64,7 +64,6 @@ class TestWidebandInputBuffer:
         wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
         wideband_input_buffer.expected_dish_id = "MKT001"
         wideband_input_buffer.start().await_result()
-        wideband_input_buffer.poll_counter = 29
 
         time.sleep(2)  # wait for polling to run at least once
 
@@ -81,7 +80,6 @@ class TestWidebandInputBuffer:
         wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
         wideband_input_buffer.expected_dish_id = "MKT001"
         wideband_input_buffer.start().await_result()
-        wideband_input_buffer.poll_counter = 29
 
         time.sleep(2)  # wait for polling to run at least once
 
@@ -120,7 +118,6 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
-            wideband_input_buffer.poll_counter = 29
 
             time.sleep(2)  # wait for polling to run at least once
 
@@ -160,7 +157,6 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
-            wideband_input_buffer.poll_counter = 29
 
             time.sleep(2)  # wait for polling to run at least once
 
@@ -201,7 +197,6 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
-            wideband_input_buffer.poll_counter = 29
 
             time.sleep(2)  # wait for polling to run at least once
 
