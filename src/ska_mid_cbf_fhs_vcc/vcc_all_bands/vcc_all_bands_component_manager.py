@@ -256,10 +256,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         self.ethernet_200g.configure(FtileEthernetConfig())
         self.ethernet_200g.start()
 
-    def _post_stop_communicating_hook(self) -> None:
-        """Functionality to run immediately after stop_communicating (regardless of simulation mode)."""
-        self._stop_power_meter_polling()
-
     def _init_ip_block_managers(self) -> list[BaseIPBlockManager[Any, Any]]:
         """Instantiate all the IP block managers for the VCC controller."""
 
@@ -471,6 +467,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         Returns:
             :obj:`tuple[TaskStatus, str]`: The status of the task and an informative message string.
         """
+        self.logger.error("ABORT TASKS RUNNING")
         task_status, msg = super().abort_tasks(task_callback)
 
         return task_status, msg
@@ -549,7 +546,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                     self._reset_data()
                     raise RuntimeError("Configuration of VCC123 failed.")
 
-            else:
+            else:  # pragma: no cover (TODO: remove once B5 channelizer handling added here)
                 # TODO: Implement routing to the 5 Channelizer once outlined
                 self._reset_data()
                 raise ValueError(f"ConfigureScan failed unsupported band specified: {self.frequency_band}")
@@ -1195,9 +1192,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
     def _accumulate_power(self, power_meter_id: VCCBandGroup | int, power_measurements: VCCXYPowerMeasurements):
         """Accumulate power measurements for a single power meter."""
-        if self.configuration_state is not FhsState.CONFIGURED:
-            raise RuntimeError("Cannot calculate power before the VCC has been configured.")
-
         itvl = self._power_meter_measurement_intervals[power_meter_id]
         accumulator = self._power_meter_measurement_accums[power_meter_id]
         accumulator.accumulate_from_measurements(power_measurements)
@@ -1208,7 +1202,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 xy_avg_power_db.apply_gain(self.fs_gains[0][power_meter_id - 1], self.fs_gains[1][power_meter_id - 1])
             self.current_power[power_meter_id] = xy_avg_power_db
 
-    def _read_emulated_power(self) -> VCCPowerMeasurementResponse:  # pragma: no cover
+    def _read_emulated_power(self) -> VCCPowerMeasurementResponse:
         """Read power measurements from all power meter emulators.
 
         Note that while this should technically also work when using FW,

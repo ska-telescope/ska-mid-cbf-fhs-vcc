@@ -19,6 +19,7 @@ from ska_mid_cbf_fhs_vcc.wideband_input_buffer.constants import (
     BER_MEASUREMENT_PERIOD,
     BITS_PER_SAMPLE_BAND45,
     BITS_PER_SAMPLE_BAND123,
+    STOP_TIMEOUT_SEC,
 )
 from ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_simulator import WidebandInputBufferSimulator
 
@@ -98,13 +99,13 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
     @non_blocking
     def stop(self) -> int:
         ret = super().stop()
-        timeout = time.time() + 15.0
         if ret != 0:
             return ret
-        if self._emulation_mode and isinstance(self._api, EmulatorApi):  # pragma: no cover
+        timeout = time.time() + STOP_TIMEOUT_SEC
+        if self._emulation_mode and isinstance(self._api, EmulatorApi):
             while self._api.state() != "READY":
                 if time.time() > timeout:
-                    self.logger.error("WIB stop failure: Emulator was not in READY state within 15 seconds.")
+                    self.logger.error(f"WIB stop failure: Emulator was not in READY state within {STOP_TIMEOUT_SEC} seconds.")
                     return 1
                 time.sleep(1)
         return ret

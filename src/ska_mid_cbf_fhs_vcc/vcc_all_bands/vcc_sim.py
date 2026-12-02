@@ -28,7 +28,7 @@ VCC_SIM_DEFAULT_ATTRIBUTE_VALUES = {
     "healthInfo": "",
     "expectedDishId": "",
     "vccGains": [[0.0] * 26] * 2,
-    "vlanLookup": {},
+    "vlanLookup": [],
     "frequencyBand": FrequencyBandEnum._1,
     "inputSampleRate": 0,
     "frequencyBandOffset": [0],

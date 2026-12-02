@@ -78,15 +78,15 @@ class TestVCCAllBandsSim:
         """Assert that two Tango attribute values are equal.
         This helper exists because standard Python comparison will throw an exception if
         either side is or contains a numpy array (which is exactly what happens when reading a tango IMAGE attribute)."""
-        if isinstance(val1, (list, np.ndarray)):
-            if isinstance(val2, (list, np.ndarray)):
+        if isinstance(val1, (list, np.ndarray, tuple)):
+            if isinstance(val2, (list, np.ndarray, tuple)):
                 l = len(val1)
                 assert l == len(val2)
                 for i in range(l):
                     self.safe_assert_attr_values_eq(val1[i], val2[i])
             else:
                 assert False, f"Expected {val1} to equal {val2}."
-        elif isinstance(val2, (list, np.ndarray)):
+        elif isinstance(val2, (list, np.ndarray, tuple)):
             assert False, f"Expected {val1} to equal {val2}."
         else:
             assert val1 == val2
@@ -123,6 +123,7 @@ class TestVCCAllBandsSim:
         [
             "expectedDishId",
             "vccGains",
+            "vlanLookup",
             "frequencyBand",
             "inputSampleRate",
             "frequencyBandOffset",
