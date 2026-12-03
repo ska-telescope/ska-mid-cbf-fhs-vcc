@@ -32,7 +32,7 @@ def dir_size(root: Path) -> int:
             try:
                 fp = Path(dirpath) / name
                 total += fp.stat().st_size
-            except (FileNotFoundError, PermissionError):  # pragma: no cover
+            except (FileNotFoundError, PermissionError):
                 # File vanished or we can't read it – ignore it for this pass
                 continue
     return total

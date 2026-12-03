@@ -10,6 +10,14 @@ class TestMainScript:
     def test_dir_size_ok(self):
         assert dir_size(Path("tests/test_data")) > 0
 
+    def test_dir_size_fnf(self):
+        with mock.patch("pathlib.Path.stat", side_effect=FileNotFoundError("mock_fnf_err")):
+            assert dir_size(Path("tests/test_data")) == 0
+
+    def test_dir_size_no_permission(self):
+        with mock.patch("pathlib.Path.stat", side_effect=PermissionError("mock_perm_err")):
+            assert dir_size(Path("tests/test_data")) == 0
+
     def test_wait_for_download_completion(self):
         def size_gen():
             yield 1

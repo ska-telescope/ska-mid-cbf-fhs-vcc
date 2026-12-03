@@ -1,7 +1,7 @@
 {
   "config_id": "1",
   "transaction_id": "TEST-VCC-ALL-BANDS-CONFIGURE-SCAN",
-  "expected_dish_id": "SKA123",
+  "expected_dish_id": "MKT001",
   "dish_sample_rate": 3960000000,
   "vcc_gains_stream_1": [
     1,

@@ -12,6 +12,7 @@ from ska_mid_cbf_fhs_common import (
     convert_dish_id_uint16_to_str,
     non_blocking,
 )
+from ska_mid_cbf_fhs_common.services.health.dataclasses import ComponentStatus
 
 from ska_mid_cbf_fhs_vcc.wideband_input_buffer.constants import (
     BER_DEGRADED_THRESHOLD,
@@ -77,7 +78,7 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         self.expected_sample_rate: int | None = None
         self.expected_dish_id: str | None = None
         self.bit_error_rate = 0
-        self.bit_error_rate_health_state = HealthState.UNKNOWN
+        self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.UNKNOWN, message="BER data has not yet been received from the IP block.")
         self.poll_counter = 0
 
     def configure(self, config: WidebandInputBufferConfig) -> int:
@@ -110,7 +111,7 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
                 time.sleep(1)
         return ret
 
-    def calculate_ber_healthstate(self, status: WidebandInputBufferStatus) -> HealthState:
+    def determine_ber_status(self, status: WidebandInputBufferStatus) -> ComponentStatus:
         if self.poll_counter == 0:
             match status.meta_band_id:
                 case 1 | 2 | 3:
@@ -121,80 +122,84 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
                     raise RuntimeError(f"Unrecognized band ID: {status.meta_band_id}")
 
             if self.bit_error_rate >= BER_FAILED_THRESHOLD:
-                self.bit_error_rate_health_state = HealthState.FAILED
-                self.logger.debug(f"Bit Error Rate exceeded FAILED threshold: {self.bit_error_rate} > {BER_FAILED_THRESHOLD}")
+                message = f"Bit Error Rate exceeded FAILED threshold: {self.bit_error_rate} > {BER_FAILED_THRESHOLD}"
+                self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.FAILED, message=message)
+                self.logger.debug(message)
             elif self.bit_error_rate >= BER_DEGRADED_THRESHOLD:
-                self.bit_error_rate_health_state = HealthState.DEGRADED
-                self.logger.debug(f"Bit Error Rate exceeded DEGRADED threshold: {self.bit_error_rate} > {BER_DEGRADED_THRESHOLD}")
+                message = f"Bit Error Rate exceeded DEGRADED threshold: {self.bit_error_rate} > {BER_DEGRADED_THRESHOLD}"
+                self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.DEGRADED, message=message)
+                self.logger.debug(message)
             else:
-                self.bit_error_rate_health_state = HealthState.OK
+                self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.OK)
 
         self.poll_counter = (self.poll_counter + 1) % BER_MEASUREMENT_PERIOD
 
-        return self.bit_error_rate_health_state
+        return self.bit_error_rate_health_info
 
-    def get_status_healthstates(self, status: WidebandInputBufferStatus) -> dict[str, HealthState]:
+    def get_status_healthmonitor(self, status: WidebandInputBufferStatus) -> dict[str, ComponentStatus]:
         status_healthstates = {}
 
         meta_dish_id_str = convert_dish_id_uint16_to_str(status.meta_dish_id)
-        status_healthstates["meta_dish_id"] = self.get_health_state_by_expected_value(
+        status_healthstates["meta_dish_id"] = self.get_health_info_by_expected_value(
             self.expected_dish_id,
             meta_dish_id_str,
             failure_msg=f"meta_dish_id mismatch. Expected: {self.expected_dish_id}, Actual: {meta_dish_id_str} ({status.meta_dish_id})",
         )
 
-        status_healthstates["rx_sample_rate"] = self.get_health_state_by_expected_value(
+        status_healthstates["rx_sample_rate"] = self.get_health_info_by_expected_value(
             self.expected_sample_rate,
             status.rx_sample_rate,
             failure_msg=f"rx_sample_rate mismatch. Expected {self.expected_sample_rate}, Actual: {status.rx_sample_rate}",
         )
 
-        status_healthstates["meta_transport_sample_rate"] = self.get_health_state_by_expected_value(
+        status_healthstates["meta_transport_sample_rate"] = self.get_health_info_by_expected_value(
             self.expected_sample_rate,
             status.meta_transport_sample_rate,
             failure_msg=f"meta_transport_sample_rate mismatch. Expected {self.expected_sample_rate}, Actual: {status.meta_transport_sample_rate}",
         )
 
-        status_healthstates["packet_error"] = self.get_health_state_by_expected_value(
+        status_healthstates["packet_error"] = self.get_health_info_by_expected_value(
             False,
             status.packet_error,
             health_on_failure=HealthState.DEGRADED,
+            failure_msg=f"{status.packet_error_count} packet errors detected. Expected 0",
         )
 
-        status_healthstates["packet_drop"] = self.get_health_state_by_expected_value(
+        status_healthstates["packet_drop"] = self.get_health_info_by_expected_value(
             False,
             status.packet_drop,
             health_on_failure=HealthState.DEGRADED,
+            failure_msg=f"{status.packet_drop_count} dropped packets detected. Expected 0",
         )
 
-        status_healthstates["link_failure"] = self.get_health_state_by_expected_value(
+        status_healthstates["link_failure"] = self.get_health_info_by_expected_value(
             False,
             status.link_failure,
             failure_msg=f"link_failure mismatch. Expected False, Actual: {status.link_failure}",
         )
 
-        status_healthstates["buffer_overflow"] = self.get_health_state_by_expected_value(
+        status_healthstates["buffer_overflow"] = self.get_health_info_by_expected_value(
             False,
             status.buffer_overflow,
             failure_msg=f"buffer_overflow mismatch. Expected False, Actual: {status.buffer_overflow}",
         )
 
-        status_healthstates["bit_error_rate"] = self.calculate_ber_healthstate(status)
+        status_healthstates["bit_error_rate"] = self.determine_ber_status(status)
 
         self.logger.info(f"REGISTER_STATUSES={status_healthstates}")
 
         return status_healthstates
 
-    def get_health_state_by_expected_value(
+    def get_health_info_by_expected_value(
         self,
         expected_value: Any,
         actual_value: Any,
-        failure_msg: str | None = None,
+        failure_msg: str = "",
         health_on_success: HealthState = HealthState.OK,
         health_on_failure: HealthState = HealthState.FAILED,
-    ) -> HealthState:
+    ) -> ComponentStatus:
         if expected_value == actual_value:
-            return health_on_success
+            return ComponentStatus(health_state=health_on_success)
         if failure_msg:
             self.logger.error(failure_msg)
-        return health_on_failure
+        return ComponentStatus(health_state=health_on_failure, message=failure_msg)

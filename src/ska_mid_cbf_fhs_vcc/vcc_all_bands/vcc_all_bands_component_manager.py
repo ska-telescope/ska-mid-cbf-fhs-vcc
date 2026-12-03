@@ -251,11 +251,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         vlan_mapping_file = os.getenv("VCC_PRODUCT_PATH", "/app/mnt/vcc") + "/vcc-product-definitions.yaml"
         self._parse_vlan_mapping(vlan_mapping_file)
 
-    def _post_start_communicating_hook(self) -> None:
-        """Functionality to run immediately after start_communicating (regardless of simulation mode)."""
-        self.ethernet_200g.configure(FtileEthernetConfig())
-        self.ethernet_200g.start()
-
     def _init_ip_block_managers(self) -> list[BaseIPBlockManager[Any, Any]]:
         """Instantiate all the IP block managers for the VCC controller."""
 
@@ -294,6 +289,11 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             *self.vcc_stream_merges.values(),
             *self.wideband_power_meters.values(),
         ]
+
+    def _post_start_communicating_hook(self) -> None:
+        """Functionality to run immediately after start_communicating (regardless of simulation mode)."""
+        self.ethernet_200g.configure(FtileEthernetConfig())
+        self.ethernet_200g.start()
 
     def set_configuration_state_if_transition_is_allowed(self, dest_state: FhsState):
         allowed_transitions = {

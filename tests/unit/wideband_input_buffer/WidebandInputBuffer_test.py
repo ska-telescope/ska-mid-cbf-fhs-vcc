@@ -119,9 +119,8 @@ class TestWidebandInputBuffer:
         wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
         wideband_input_buffer.expected_dish_id = "MKT001"
         wideband_input_buffer.start().await_result()
-        wideband_input_buffer.poll_counter = 29
 
-        time.sleep(5)  # wait for polling to run at least once
+        time.sleep(2)  # wait for polling to run at least once
 
         health_state = wideband_input_buffer.get_health_state()
 
@@ -137,7 +136,6 @@ class TestWidebandInputBuffer:
         wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
         wideband_input_buffer.expected_dish_id = "MKT001"
         wideband_input_buffer.start().await_result()
-        wideband_input_buffer.poll_counter = 29
 
         time.sleep(2)  # wait for polling to run at least once
 
@@ -180,7 +178,6 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
-            wideband_input_buffer.poll_counter = 29
 
             time.sleep(2)  # wait for polling to run at least once
 
@@ -224,7 +221,6 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
-            wideband_input_buffer.poll_counter = 29
 
             time.sleep(2)  # wait for polling to run at least once
 
@@ -313,7 +309,6 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
-            wideband_input_buffer.poll_counter = 29
 
             time.sleep(2)  # wait for polling to run at least once
 
@@ -324,7 +319,7 @@ class TestWidebandInputBuffer:
             assert wideband_input_buffer.bit_error_rate >= BER_FAILED_THRESHOLD
             assert health_state.value is HealthState.FAILED.value
 
-    def test_calculate_ber_healthstate_invalid_band(self, wideband_input_buffer: WidebandInputBufferManager):
+    def test_determine_ber_status_invalid_band(self, wideband_input_buffer: WidebandInputBufferManager):
         bad_status = WidebandInputBufferStatus.from_dict(
             {
                 "receive_enable": True,
@@ -352,4 +347,4 @@ class TestWidebandInputBuffer:
         )
 
         with pytest.raises(RuntimeError):
-            wideband_input_buffer.calculate_ber_healthstate(bad_status)
+            wideband_input_buffer.determine_ber_status(bad_status)
