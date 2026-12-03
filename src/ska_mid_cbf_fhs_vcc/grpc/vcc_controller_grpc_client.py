@@ -18,7 +18,9 @@ class MessageClassParts(Enum):
 
 
 class VccControllerGRPCClient(GRPCClient, VccControllerGRPCClientProtocol):
-    def __init__(self, logger: logging.Logger, host: str = "0.0.0.0", port: str = "50051") -> None:
+    def __init__(self, logger: logging.Logger, card: str, receptor_idx: int, host: str = "0.0.0.0", port: str = "50051") -> None:
+        self.card = card
+        self.receptor_idx = receptor_idx
         grpc_info: GRPCInfo = GRPCInfo(
             pb2_class=vcc_drivers_pb2,
             pb2_grpc_class=vcc_drivers_pb2_grpc,
@@ -28,10 +30,13 @@ class VccControllerGRPCClient(GRPCClient, VccControllerGRPCClientProtocol):
         )
         GRPCClient.__init__(self, logger, grpc_info)
 
-    def read_power(self) -> VCCPowerMeasurementResponse | None:
+    def read_power(self, band: int) -> VCCPowerMeasurementResponse | None:
         """Retrieve and return power measurements from all WB and FS power meters."""
         try:
-            resp: vcc_drivers_pb2.ReadPowerReply | None = self.send_request("read_power", vcc_drivers_pb2.ReadPowerRequest())
+            resp: vcc_drivers_pb2.ReadPowerReply | None = self.send_request(
+                "read_power",
+                vcc_drivers_pb2.ReadPowerRequest(card=self.card, receptor_idx=self.receptor_idx, band=band),
+            )
             if resp is None:
                 raise RuntimeError("Got None as response to read_power call")
 

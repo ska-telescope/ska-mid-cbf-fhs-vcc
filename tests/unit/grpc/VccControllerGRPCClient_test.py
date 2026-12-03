@@ -13,11 +13,9 @@ from ska_mid_cbf_fhs_vcc_grpc_controller.simulators.vcc_mock_driver_instantiator
 
 from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client import VccControllerGRPCClient
 
-logger = logging.getLogger(__name__)
-
 
 @pytest.fixture
-def grpc_setup():
+def grpc_setup(logger: logging.Logger):
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=2))
     driver_registry = VccDriverRegistry(logger)
 
@@ -36,21 +34,30 @@ def grpc_setup():
 
 
 @pytest.fixture
-def ctrl_grpc_client(grpc_setup: tuple[str, VccDriverRegistry]):
-    return VccControllerGRPCClient(logger, "localhost", grpc_setup[0])
+def ctrl_grpc_client(grpc_setup: tuple[str, VccDriverRegistry], logger: logging.Logger):
+    return VccControllerGRPCClient(logger, "t1413c1", 1, "localhost", grpc_setup[0])
 
 
 class TestVccControllerGRPCClient:
-    def test_read_power(self, ctrl_grpc_client: VccControllerGRPCClient):
-        resp = ctrl_grpc_client.read_power()
+    def test_read_power_band1(self, ctrl_grpc_client: VccControllerGRPCClient):
+        resp = ctrl_grpc_client.read_power(band=1)
+
+        assert resp is not None
+        assert resp.timestamp >= 0
+        assert resp.b123.x.total is not None
+        assert resp.fs.get(11) is not None
+
+    def test_read_power_band5(self, ctrl_grpc_client: VccControllerGRPCClient):
+        resp = ctrl_grpc_client.read_power(band=5)
 
         assert resp is not None
         assert resp.timestamp >= 0
         assert resp.b5b.x.total is not None
+        assert resp.fs.get(21) is not None
 
     def test_read_power_failed_rpc_error(self, ctrl_grpc_client: VccControllerGRPCClient):
         with mock.patch("ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client.MessageToDict", side_effect=grpc.RpcError("mock_grpc_exc")):
-            resp = ctrl_grpc_client.read_power()
+            resp = ctrl_grpc_client.read_power(band=1)
             assert resp is None
 
     def test_read_power_failed_got_none(self, ctrl_grpc_client: VccControllerGRPCClient):
@@ -58,4 +65,4 @@ class TestVccControllerGRPCClient:
             mock.patch("ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client.VccControllerGRPCClient.send_request", return_value=None),
             pytest.raises(RuntimeError),
         ):
-            ctrl_grpc_client.read_power()
+            ctrl_grpc_client.read_power(band=1)

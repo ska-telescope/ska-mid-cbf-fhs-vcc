@@ -25,80 +25,80 @@
   },
   "fs_lanes": [
     {
-      "vlan_alias": "b51_fs_01",
-      "fs_id": 1,
+      "vlan_alias": "b12_fs_01",
+      "fs_id": 9,
       "power_meter": {
         "averaging": 4,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_02",
-      "fs_id": 2,
+      "vlan_alias": "b12_fs_02",
+      "fs_id": 10,
       "power_meter": {
         "averaging": 5,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_03",
-      "fs_id": 3,
+      "vlan_alias": "b12_fs_03",
+      "fs_id": 11,
       "power_meter": {
         "averaging": 3,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_04",
-      "fs_id": 4,
+      "vlan_alias": "b12_fs_04",
+      "fs_id": 12,
       "power_meter": {
         "averaging": 6,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_05",
-      "fs_id": 5,
+      "vlan_alias": "b12_fs_05",
+      "fs_id": 13,
       "power_meter": {
         "averaging": 5,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_06",
-      "fs_id": 6,
+      "vlan_alias": "b12_fs_06",
+      "fs_id": 14,
       "power_meter": {
         "averaging": 1,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_07",
-      "fs_id": 7,
+      "vlan_alias": "b12_fs_07",
+      "fs_id": 15,
       "power_meter": {
         "averaging": 1,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_08",
-      "fs_id": 8,
+      "vlan_alias": "b12_fs_08",
+      "fs_id": 16,
       "power_meter": {
         "averaging": 1,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_09",
-      "fs_id": 9,
+      "vlan_alias": "b12_fs_09",
+      "fs_id": 17,
       "power_meter": {
         "averaging": 1,
         "flagging": 0
       }
     },
     {
-      "vlan_alias": "b51_fs_10",
-      "fs_id": 10,
+      "vlan_alias": "b12_fs_10",
+      "fs_id": 18,
       "power_meter": {
         "averaging": 1,
         "flagging": 0

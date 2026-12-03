@@ -13,13 +13,11 @@ from ska_mid_cbf_fhs_vcc_grpc_controller.simulators.vcc_mock_driver_instantiator
 
 from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
 
-logger = logging.getLogger(__name__)
-
 card = "t1413c1"
 
 
 @pytest.fixture
-def grpc_setup():
+def grpc_setup(logger: logging.Logger):
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=2))
     driver_registry = VccDriverRegistry(logger)
 
@@ -38,7 +36,7 @@ def grpc_setup():
 
 
 class TestVccDriverGRPCClient:
-    def test_sys_id_configure(self, grpc_setup: tuple):
+    def test_sys_id_configure(self, grpc_setup: tuple[str, VccDriverRegistry], logger: logging.Logger):
         vcc_grpc_client = VccDriverGRPCClient("card0_sys_id_base_driver", logger, "localhost", grpc_setup[0])
         sys_id_config = {
             "scratch": 10,
@@ -52,7 +50,7 @@ class TestVccDriverGRPCClient:
 
         assert driver_info.driver.configuration["scratch"] == 10
 
-    def test_wideband_input_buffer_configure(self, grpc_setup: tuple):
+    def test_wideband_input_buffer_configure(self, grpc_setup: tuple[str, VccDriverRegistry], logger: logging.Logger):
         vcc_grpc_client = VccDriverGRPCClient(f"{card}_receptor0_wideband_input_buffer_driver", logger, "localhost", grpc_setup[0])
         wib_config = {
             "expected_sample_rate": int(3.96e9),
@@ -74,8 +72,8 @@ class TestVccDriverGRPCClient:
 
         assert driver_info.driver.configuration == expected_config
 
-    def test_wideband_input_buffer_deconfigure_with_config(self, grpc_setup: tuple):
-        self.test_wideband_input_buffer_configure(grpc_setup)
+    def test_wideband_input_buffer_deconfigure_with_config(self, grpc_setup: tuple[str, VccDriverRegistry], logger: logging.Logger):
+        self.test_wideband_input_buffer_configure(grpc_setup, logger)
 
         vcc_grpc_client = VccDriverGRPCClient(f"{card}_receptor0_wideband_input_buffer_driver", logger, "localhost", grpc_setup[0])
         wib_config = {
@@ -92,8 +90,8 @@ class TestVccDriverGRPCClient:
 
         assert driver_info.driver.configuration == {}
 
-    def test_wideband_input_buffer_deconfigure_without_config(self, grpc_setup: tuple):
-        self.test_wideband_input_buffer_configure(grpc_setup)
+    def test_wideband_input_buffer_deconfigure_without_config(self, grpc_setup: tuple[str, VccDriverRegistry], logger: logging.Logger):
+        self.test_wideband_input_buffer_configure(grpc_setup, logger)
 
         vcc_grpc_client = VccDriverGRPCClient(f"{card}_receptor0_wideband_input_buffer_driver", logger, "localhost", grpc_setup[0])
 
@@ -105,7 +103,7 @@ class TestVccDriverGRPCClient:
 
         assert driver_info.driver.configuration == {}
 
-    def test_b123_vcc_osppfb_channeliser_configure(self, grpc_setup: tuple):
+    def test_b123_vcc_osppfb_channeliser_configure(self, grpc_setup: tuple[str, VccDriverRegistry], logger: logging.Logger):
         vcc_grpc_client = VccDriverGRPCClient(f"{card}_receptor0_band123_vcc_driver", logger, "localhost", grpc_setup[0])
         vcc_config = {
             "sample_rate": 0,
@@ -129,8 +127,8 @@ class TestVccDriverGRPCClient:
 
         assert driver_info.driver.configuration == expected_config
 
-    def test_b123_vcc_osppfb_channeliser_deconfigure_with_config(self, grpc_setup: tuple):
-        self.test_wideband_input_buffer_configure(grpc_setup)
+    def test_b123_vcc_osppfb_channeliser_deconfigure_with_config(self, grpc_setup: tuple[str, VccDriverRegistry], logger: logging.Logger):
+        self.test_wideband_input_buffer_configure(grpc_setup, logger)
 
         vcc_grpc_client = VccDriverGRPCClient(f"{card}_receptor0_band123_vcc_driver", logger, "localhost", grpc_setup[0])
         vcc_config = {

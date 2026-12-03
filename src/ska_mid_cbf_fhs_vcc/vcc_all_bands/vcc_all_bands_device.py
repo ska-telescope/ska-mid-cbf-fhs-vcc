@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from threading import Event
+from typing import cast
 
 import tango
 from ska_control_model import ResultCode, SimulationMode, TaskStatus
@@ -47,7 +48,7 @@ class VCCAllBandsController(
         ]
 
     # TODO move this to the fhs-common base device?
-    receptor_id = device_property(dtype=int)
+    receptor_id = cast(int, device_property(dtype=int))
 
     @attribute(
         dtype="DevFloat",

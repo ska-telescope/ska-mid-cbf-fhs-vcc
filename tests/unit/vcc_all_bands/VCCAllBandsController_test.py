@@ -1,6 +1,7 @@
 # type: ignore[reportAttributeAccessIssue]
 import itertools
 import json
+import logging
 import os
 import time
 from base64 import b64encode
@@ -118,7 +119,7 @@ def vcc_all_bands_tango_event_tracer(
 
 
 @pytest.fixture(scope="function")
-def mock_component_manager(logger):
+def mock_component_manager(logger: logging.Logger):
     with (
         mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_maps"),
         mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_managers"),
@@ -217,7 +218,7 @@ class TestVCCAllBandsController:
     def test_init(self, vcc_all_bands_device: tango.DeviceProxy):
         assert vcc_all_bands_device.state() == DevState.ON
 
-    def test_init_fw_mode_ok(self, logger):
+    def test_init_fw_mode_ok(self, logger: logging.Logger):
         with (
             mock.patch("ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VccDriverGRPCClient"),
             mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VccControllerGRPCClient") as mock_ctrl_grpc_client,
@@ -237,7 +238,7 @@ class TestVCCAllBandsController:
             )
             mock_ctrl_grpc_client.assert_called()
 
-    def test_init_missing_vcc_product_path(self, logger):
+    def test_init_missing_vcc_product_path(self, logger: logging.Logger):
         with (
             mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_maps"),
             mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_managers"),
@@ -256,7 +257,7 @@ class TestVCCAllBandsController:
                 create_log_file=False,
             )
 
-    def test_init_invalid_vlan_mapping_key(self, logger):
+    def test_init_invalid_vlan_mapping_key(self, logger: logging.Logger):
         with (
             mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_maps"),
             mock.patch("ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._init_ip_block_managers"),
@@ -1249,6 +1250,7 @@ class TestVCCAllBandsController:
             autospec=True,
             create=True,
         ):
+            # band 5
             self.run_configure_scan(vcc_all_bands_device, config_file_path="tests/test_data/command_inputs/configure_scan_pwr_nogain.json")
             DeviceTestUtils.assert_lrc_completed(
                 vcc_all_bands_device,
@@ -1346,6 +1348,7 @@ class TestVCCAllBandsController:
             autospec=True,
             create=True,
         ):
+            # band 2
             self.run_configure_scan(vcc_all_bands_device, config_file_path="tests/test_data/command_inputs/configure_scan_pwr_gain.json")
             DeviceTestUtils.assert_lrc_completed(
                 vcc_all_bands_device,
@@ -1363,15 +1366,21 @@ class TestVCCAllBandsController:
             fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower")
             headrooms = vcc_all_bands_device.read_attribute("headrooms")
 
-            for wb_power in (wb_power1, wb_power2):
-                self._pwr_assert(False, "off", "X", "between", wb_power.value[0][0], PWR_0_4_DB, PWR_0_5_DB)
-                self._pwr_assert(False, "on", "X", "between", wb_power.value[0][1], PWR_0_5_DB, PWR_0_7_DB)
-                self._pwr_assert(False, "total", "X", "between", wb_power.value[0][2], PWR_0_5_DB, PWR_0_9_DB)
-                self._pwr_assert(False, "off", "Y", "between", wb_power.value[1][0], PWR_0_3_DB, PWR_0_5_DB)
-                self._pwr_assert(False, "on", "Y", "between", wb_power.value[1][1], PWR_0_5_DB, PWR_0_6_DB)
-                self._pwr_assert(False, "total", "Y", "between", wb_power.value[1][2], PWR_0_5_DB, PWR_0_8_DB)
+            self._pwr_assert(False, "off", "X", "between", wb_power1.value[0][0], PWR_0_4_DB, PWR_0_5_DB)
+            self._pwr_assert(False, "on", "X", "between", wb_power1.value[0][1], PWR_0_5_DB, PWR_0_7_DB)
+            self._pwr_assert(False, "total", "X", "between", wb_power1.value[0][2], PWR_0_5_DB, PWR_0_9_DB)
+            self._pwr_assert(False, "off", "Y", "between", wb_power1.value[1][0], PWR_0_3_DB, PWR_0_5_DB)
+            self._pwr_assert(False, "on", "Y", "between", wb_power1.value[1][1], PWR_0_5_DB, PWR_0_6_DB)
+            self._pwr_assert(False, "total", "Y", "between", wb_power1.value[1][2], PWR_0_5_DB, PWR_0_8_DB)
 
-            for fs_id in range(1, 6):
+            self._pwr_assert(False, "off", "X", "exactly", wb_power2.value[0][0], 0.0)
+            self._pwr_assert(False, "on", "X", "exactly", wb_power2.value[0][1], 0.0)
+            self._pwr_assert(False, "total", "X", "exactly", wb_power2.value[0][2], 0.0)
+            self._pwr_assert(False, "off", "Y", "exactly", wb_power2.value[1][0], 0.0)
+            self._pwr_assert(False, "on", "Y", "exactly", wb_power2.value[1][1], 0.0)
+            self._pwr_assert(False, "total", "Y", "exactly", wb_power2.value[1][2], 0.0)
+
+            for fs_id in range(9, 14):
                 fs_idx = fs_id - 1
                 self._pwr_assert(True, "off", "X", "between", fs_power_off.value[0][fs_idx], PWR_0_4_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_id)
                 self._pwr_assert(True, "on", "X", "between", fs_power_on.value[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_7_BO_0_7_DB, fs_id)
@@ -1383,7 +1392,7 @@ class TestVCCAllBandsController:
                 self._pwr_assert(True, "headroom", "X", "between", headrooms.value[0][fs_idx], -PWR_0_9_DB, -PWR_0_5_DB, fs_id=fs_id)
                 self._pwr_assert(True, "headroom", "Y", "between", headrooms.value[1][fs_idx], -PWR_0_8_DB, -PWR_0_5_DB, fs_id=fs_id)
 
-            for fs_id in range(6, 9):
+            for fs_id in range(14, 17):
                 fs_idx = fs_id - 1
                 self._pwr_assert(True, "off", "X", "oneof", fs_power_off.value[0][fs_idx], PWR_0_4_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_id)
                 self._pwr_assert(True, "on", "X", "oneof", fs_power_on.value[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_7_BO_0_7_DB, fs_id)
@@ -1496,7 +1505,7 @@ class TestVCCAllBandsController:
                 self._pwr_assert(True, "headroom", "X", "exactly", headrooms.value[0][fs_idx], 0.0, fs_id=fs_id)
                 self._pwr_assert(True, "headroom", "Y", "exactly", headrooms.value[1][fs_idx], 0.0, fs_id=fs_id)
 
-    def test_read_emulated_power_ok(self, mock_component_manager: VCCAllBandsComponentManager, logger):
+    def test_read_emulated_power_ok(self, mock_component_manager: VCCAllBandsComponentManager, logger: logging.Logger):
         emu_sim = WidebandPowerMeterSimulator("null", logger)
         emu_status = WidebandPowerMeterStatus.from_dict(emu_sim.status())
         with (

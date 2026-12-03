@@ -48,7 +48,7 @@ midcbf:
     #registry: docker.io/library
     registry: registry.gitlab.com/ska-telescope/ska-mid-cbf/monitor-control/ska-mid-cbf-fhs-vcc
     image: ska-mid-cbf-fhs-vcc
-    tag: 0.7.2
+    tag: 0.7.2-dev.c1b950eb1
     pullPolicy: IfNotPresent
 
 resources:
@@ -316,6 +316,8 @@ VCCUnits:
     switchIp: "127.0.0.1"
     instancesRange: [1, 6]
     fpgaCardId: "t1390"
+    toleration: "vcc-1"
+    affinity: "vcc-1"
 
 # --- DEVICE SERVER SIMULATION --- #
 

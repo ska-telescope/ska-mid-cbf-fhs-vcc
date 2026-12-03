@@ -10,23 +10,23 @@ _MPF_ZERO = MPFloat("0.0")
 
 
 class VCCPowerMeasurement(FhsDataclass):
-    total: Annotated[FloatLike, Field(ge=0, le=1)]
-    nd_on: Annotated[FloatLike, Field(ge=0, le=1)]
-    nd_off: Annotated[FloatLike, Field(ge=0, le=1)]
+    total: Annotated[FloatLike, Field(ge=0, le=1)] = MPFloat("0.0")
+    nd_on: Annotated[FloatLike, Field(ge=0, le=1)] = MPFloat("0.0")
+    nd_off: Annotated[FloatLike, Field(ge=0, le=1)] = MPFloat("0.0")
 
 
 class VCCXYPowerMeasurements(FhsDataclass):
-    x: VCCPowerMeasurement
-    y: VCCPowerMeasurement
+    x: VCCPowerMeasurement = VCCPowerMeasurement()
+    y: VCCPowerMeasurement = VCCPowerMeasurement()
     weight: FloatLike = MPFloat("1.0")
 
 
 class VCCPowerMeasurementResponse(FhsDataclass):
-    b123: VCCXYPowerMeasurements
-    b45a: VCCXYPowerMeasurements
-    b5b: VCCXYPowerMeasurements
-    fs: dict[int, VCCXYPowerMeasurements]
-    timestamp: UInt64
+    b123: VCCXYPowerMeasurements = VCCXYPowerMeasurements()
+    b45a: VCCXYPowerMeasurements = VCCXYPowerMeasurements()
+    b5b: VCCXYPowerMeasurements = VCCXYPowerMeasurements()
+    fs: dict[int, VCCXYPowerMeasurements] = Field(default_factory=dict)
+    timestamp: UInt64 = 0
 
 
 class VCCAveragedPowerMeasurement(FhsDataclass):

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Iterable
 from typing import Any
 from unittest import mock
@@ -12,7 +13,7 @@ from ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_simulator import VCCBiteManagerSimula
 
 class TestVCCBiteManager:
     @pytest.fixture(scope="function")
-    def vcc_bite_manager(self, logger):
+    def vcc_bite_manager(self, logger: logging.Logger):
         """Fixture to set up the VCC Bite Manager."""
         manager = VCCBiteManager(
             logger=logger,
@@ -24,7 +25,7 @@ class TestVCCBiteManager:
 
     # TODO: Uncomment fixture when firmware mode is working
     # @pytest.fixture(scope="function")
-    # def vcc_bite_firmware(self, logger):
+    # def vcc_bite_firmware(self, logger: logging.Logger):
     #     """Fixture to set up the VCC Bite."""
 
     #     server = grpc.server(
@@ -54,7 +55,7 @@ class TestVCCBiteManager:
             config_json = f.read()
         return vcc_bite_manager.configure(VCCAllBandsConfigureVCCBiteArgin.from_validated_json(config_json))
 
-    def test_init_fw_mode_ok(self, logger):
+    def test_init_fw_mode_ok(self, logger: logging.Logger):
         with mock.patch("ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VccDriverGRPCClient"):
             _ = VCCBiteManager(
                 logger=logger,
@@ -235,7 +236,7 @@ class TestVCCBiteManager:
             result = vcc_bite_manager.status()
             assert result is None, f"Expected result `None`, got {result}"
 
-    def test_manager_simulator_status(self, logger):
+    def test_manager_simulator_status(self, logger: logging.Logger):
         """Test the status method of the VCC Bite Manager Simulator."""
         sim = VCCBiteManagerSimulator("asdf", logger)
         result = sim.status(clear=False)

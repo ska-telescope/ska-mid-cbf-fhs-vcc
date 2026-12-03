@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import textwrap
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from math import lcm
 from threading import Event
 from typing import TYPE_CHECKING, Any
@@ -197,6 +197,8 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         else:
             self.ctrl_grpc_client = VccControllerGRPCClient(
                 logger=logger,
+                card=str(self.device.fpga_card_id),
+                receptor_idx=int(self.device.receptor_id),
                 host=str(self.device.grpc_host),
                 port=str(self.device.grpc_port),
             )
@@ -233,6 +235,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         self._num_fs = 0
         self._num_coarse_channels = 0
         self._num_coarse_channel_gains = 0
+        self._fs_id_range: Iterable[int] = []
 
         self._fs_lanes = []
         self._coarse_channel_gains: list[float] = []
@@ -504,21 +507,22 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             self.frequency_band_offset[0] = configuration.frequency_band_offset_stream1
             self.frequency_band_offset[1] = configuration.frequency_band_offset_stream2
 
-            self.log_info(f"Configuring VCC {self._vcc_id} - Config ID: {self._config_id}, Freq Band: {self.frequency_band.value}", transaction_id)
+            self.log_info(f"Configuring VCC {self._vcc_id} - Config ID: {self._config_id}, Freq Band: {self.frequency_band}", transaction_id)
 
             match self.frequency_band:
                 case FrequencyBandEnum._1 | FrequencyBandEnum._2:
                     self._num_fs = 10
                     self._num_coarse_channels = 10
+                    self._fs_id_range = range(9, 19)
                 case FrequencyBandEnum._3 | FrequencyBandEnum._4:
                     self._reset_data()
                     raise ValueError("Bands 3/4 not implemented")
                     # self._num_fs = 15
-                    # self._num_cc_gains = 30
+                    # self._num_coarse_channels = 15
                 case _:
                     self._num_fs = 26
                     self._num_coarse_channels = 30
-                    self._num_coarse_channel_gains = 60
+                    self._fs_id_range = range(1, 27)
 
             self._num_coarse_channel_gains = self._num_coarse_channels * 2
             if len(configuration.vcc_gains_stream_1) != self._num_coarse_channel_gains:
@@ -565,7 +569,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             # FSS Configuration
             result = self.frequency_slice_selection.configure(
                 FrequencySliceSelectionConfig(
-                    band_select=self.frequency_band.value + 1,
+                    band_select=self.frequency_band,
                     band_start_channel=[0, 1],
                     transaction_id=transaction_id,
                 )
@@ -590,7 +594,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                     transaction_id=transaction_id,
                     expected_sample_rate=self._sample_rate,
                     noise_diode_transition_holdoff_count=configuration.noise_diode_transition_holdoff_count,
-                    expected_dish_band=self.frequency_band.value + 1,  # FW Drivers rely on integer indexes, that are 1-based
+                    expected_dish_band=self.frequency_band,
                 )
             )
 
@@ -1172,7 +1176,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         if self.emulation_mode:
             power_measurements_response = self._read_emulated_power()
         else:
-            power_measurements_response = self.ctrl_grpc_client.read_power()
+            power_measurements_response = self.ctrl_grpc_client.read_power(self.frequency_band)
         if power_measurements_response is None:
             self.log_error("Failed to retrieve power measurements: response was None.")
             return
@@ -1180,10 +1184,13 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         # increment counter BEFORE using it so that the averaging is not triggered on the very first measurement (except PMs with itvl=1)
         self._power_meter_poll_count = (self._power_meter_poll_count + 1) % self._power_meter_poll_reset
 
-        self._accumulate_power(VCCBandGroup.B123, power_measurements_response.b123)
-        self._accumulate_power(VCCBandGroup.B45A, power_measurements_response.b45a)
-        self._accumulate_power(VCCBandGroup.B5B, power_measurements_response.b5b)
-        for fs_id in range(1, self._num_fs + 1):
+        if self.frequency_band <= 3:
+            self._accumulate_power(VCCBandGroup.B123, power_measurements_response.b123)
+        if self.frequency_band >= 4:
+            self._accumulate_power(VCCBandGroup.B45A, power_measurements_response.b45a)
+        if self.frequency_band >= 5:
+            self._accumulate_power(VCCBandGroup.B5B, power_measurements_response.b5b)
+        for fs_id in self._fs_id_range:
             self._accumulate_power(fs_id, power_measurements_response.fs[fs_id])
 
     def _power_meter_poll_exc_body(self, exception: Exception) -> None:
@@ -1199,7 +1206,10 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         if not self._power_meter_poll_count % itvl:
             xy_avg_power_db = accumulator.average_and_reset(convert_to_db=True)
             if not isinstance(power_meter_id, VCCBandGroup):
-                xy_avg_power_db.apply_gain(self.fs_gains[0][power_meter_id - 1], self.fs_gains[1][power_meter_id - 1])
+                gain_idx = power_meter_id - 1
+                if self.frequency_band <= 2:
+                    gain_idx -= 8
+                xy_avg_power_db.apply_gain(self.fs_gains[0][gain_idx], self.fs_gains[1][gain_idx])
             self.current_power[power_meter_id] = xy_avg_power_db
 
     def _read_emulated_power(self) -> VCCPowerMeasurementResponse:
