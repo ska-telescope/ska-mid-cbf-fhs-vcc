@@ -156,7 +156,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         """
         Args:
             *args (:obj:`Any`): Any arbitrary positional arguments to pass to the superclass constructor.
-            device (:obj:`FhsBaseDevice`): A reference to the controller device instance.
+            device (:obj:`VCCAllBandsController`): A reference to the controller device instance.
             logger (:obj:`logging.Logger`): A logger instance to be used by this component manager.
             simulation_mode (:obj:`SimulationMode`, optional): Whether the controller is deployed
                 in simulation mode (SimulationMode.TRUE) or not (SimulationMode.FALSE).
