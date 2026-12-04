@@ -10,3 +10,5 @@ patch =
 [report]
 exclude_also =
     if TYPE_CHECKING:
+    if __name__ == "__main__":
+    def main(args=None, **kwargs):

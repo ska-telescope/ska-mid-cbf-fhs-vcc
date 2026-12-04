@@ -171,7 +171,7 @@ class SimVCCAllBandsController(VCCAllBandsController, FhsSimMode):
         )
 
 
-def main(args=None, **kwargs):  # pragma: no cover
+def main(args=None, **kwargs):
     """Start VCCAllBandsController simulator."""
     return run(
         classes=(SimVCCAllBandsController,),
@@ -180,5 +180,5 @@ def main(args=None, **kwargs):  # pragma: no cover
     )
 
 
-if __name__ == "__main__":  # pragma: no cover
+if __name__ == "__main__":
     main()

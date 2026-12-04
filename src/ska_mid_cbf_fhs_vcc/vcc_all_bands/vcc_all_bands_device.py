@@ -501,5 +501,5 @@ class VCCAllBandsController(
         return output
 
 
-if __name__ == "__main__":  # pragma: no cover
+if __name__ == "__main__":
     VCCAllBandsController.run()
