@@ -52,14 +52,6 @@ class VCCAllBandsGoToIdleArgin(FhsDataclass):
     transaction_id: str | None = None
 
 
-# TODO: Currently unused. Uncomment and refactor if needed for Transient Buffer; if determined unnecessary, delete entirely.
-# class VCCAllBandsAutoSetFilterGainsArgin(FhsDataclass):
-#     """Dataclass representing the VCC All Bands AutoSetFilterGains input parameter."""
-
-#     headrooms: list[float] | None = Field(default_factory=lambda: [3.0])
-#     transaction_id: str | None = None
-
-
 class VCCAllBandsConfigureVCCBiteNoiseInfoPolarityConfig(FhsDataclass):
     """Dataclass representing Polarity config for Noise Info field in VCC Bite Config"""
 

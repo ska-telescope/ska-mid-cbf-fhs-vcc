@@ -47,7 +47,6 @@ class VCCAllBandsController(
             ("DeconfigureVCCBite", "deconfigure_vcc_bite"),
         ]
 
-    # TODO move this to the fhs-common base device?
     receptor_id = cast(int, device_property(dtype=int))
 
     @attribute(
@@ -402,28 +401,6 @@ class VCCAllBandsController(
         # component manager method will be overriden in simulation mode
         result_code, command_id = command_handler(argin=deconfigure_vcc_bite_argin)
         return [result_code], [command_id]
-
-    # TODO: Currently unused. Uncomment and refactor if needed for Transient Buffer; if determined unnecessary, delete entirely.
-    # @command(
-    #     dtype_in="DevString",
-    #     dtype_out="DevVarLongStringArray",
-    #     doc_in="JSON String following the AutoSetFilterGains schema.",
-    # )
-    # def AutoSetFilterGains(self: VCCAllBandsController, auto_set_filter_gains_argin: str | None = None) -> DevVarLongStringArrayType:
-    #     """Tango command to start a scan operation.
-
-    #     Args:
-    #         auto_set_filter_gains_argin (:obj:`str`): JSON String following the AutoSetFilterGains schema.
-
-    #     Returns:
-    #         :obj:`tuple[list[ResultCode], list[str]]`: The Tango result code and a string
-    #         message indicating status. The message is for information purpose only.
-    #     """
-    #     command_handler = self.get_command_object(command_name="AutoSetFilterGains")
-    #     # It is important that the argin keyword be provided, as the
-    #     # component manager method will be overriden in simulation mode
-    #     result_code, command_id = command_handler(argin=auto_set_filter_gains_argin)
-    #     return [result_code], [command_id]
 
     @command(
         dtype_in="DevString",
