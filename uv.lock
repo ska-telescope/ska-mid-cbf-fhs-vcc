@@ -1395,7 +1395,7 @@ wheels = [
 
 [[package]]
 name = "ska-mid-cbf-fhs-vcc"
-version = "0.7.2"
+version = "0.8.0"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
