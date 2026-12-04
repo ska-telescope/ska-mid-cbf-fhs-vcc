@@ -7,10 +7,56 @@ This project adheres to `Semantic Versioning <http://semver.org/>`_.
 
 0.8.0
 *****
-* CIP-6754:
+* CIP-6290: Updates for gRPC integration:
 
-  * TODO
+  * Update ``firmware_ip_block_id``'s to match actual driver names.
+  * Add the ``grpc_host``, ``grpc_port``, ``fpga_card_id``, and ``receptor_id`` device properties to the ``VCCAllBandsController``.
+  * Add configuration for the gRPC controller to the chart values file.
+  * Add the ``VccDriverGRPCClient`` which sets up VCC-specific gRPC info for a driver, and include it as the FW API class when instantiating the IP block managers.
+  * Update the ``ConfigureVccBite`` schema to expect certain fields as floats insead of integers.
+  * Update various VCC Bite dataclass field types.
+  * Update the ``VCCBiteManager`` to take in a ``grpc_host``, ``grpc_port``, ``card_name``, and ``receptor_id``,
+    and use the ``VccDriverGRPCClient`` for the IP block APIs in FW mode.
+  * Update the WIB expected status format to tentatively support both FW and emulators, until the emulator status format is updated to match the driver.
 
+* CIP-6754: Power measurement & averaging:
+
+  * Add the ``VccControllerGRPCClient`` which is a controller-level client that does not correspond to any particular IP block or driver
+    nor adhere to the driver API protocol.
+
+    * This includes the ``read_power()`` method which hits the ``read_power`` endpoint on the gRPC server. 
+    * Also add the corresponding ``VccControllerGRPCClientSim`` simulator class.
+
+  * Add various dataclasses used for storing power measurements:
+
+    * ``VCCPowerMeasurement``: Contains a single 1-second power measurement for a single polarization.
+    * ``VCCXYPowerMeasurements``: Contains a single 1-second power measurement (``VCCPowerMeasurement``) for each polarization, plus the weight of the measurement.
+    * ``VCCPowerMeasurementResponse``: Contains the 1-second power measurements and weights (``VCCXYPowerMeasurements``) for all power meters for a particular timestamp.
+    * ``VCCAveragedPowerMeasurement``: Contains a power measurement averaged across one or more 1-second measurements for a single polarization.
+      Also supports applying a gain value without modifying the original measurements.
+    * ``VCCXYAveragedPowerMeasurements``: Contains a power measurement averaged across one or more 1-second measurements (``VCCAveragedPowerMeasurement``) for each polarization.
+
+  * Add the ``VCCXYPowerAccumulator`` class, which accumulates power measurement data and computes a weighted average on request.
+  * Add power meter polling to the ``VCCAllBandsComponentManager``, which reads from the power meters every second,
+    using a set of ``VCCXYPowerAccumulator``s to independently accumulate and average power measurements over the configured averaging period for each power meter.
+    In FW mode the reads are done via a single gRPC ``read_power`` call.
+  * Add the ``widebandPower1``, ``widebandPower2``, ``widebandLabels``, ``vccPower``, ``ndOnPower``, ``ndOffPower``, and ``headrooms`` attributes,
+    storing data retrieved from the power meters.
+  * Update the ``vccGains`` attribute to provide the gain values *per Frequency Slice*, converted to dB
+    (previously this was just a copy of the list of linear coarse channel gains from the configuration).
+  * Update the ``ConfigureScan`` schema to specify power meter ``averaging`` as a positive integer instead of an unbounded float.
+  * Remove the ``AutoSetFilterGains`` command as it is no longer used or supported. The functionality may be eventually re-implemented for ``AutoSetTCBGain``,
+    however this is currently undecided.
+
+    * Additionally remove the ``requestedRFIHeadroom`` Tango attribute.
+
+  * Update various configurations to configure FS 9-18 in band 1-2 instead of FS 1-10.
+    Note that the VCC Stream Merge has not yet been updated to correctly support this, which will be completed in a future work package.
+
+* Remove ``config_dataclass`` from all IP block managers as it was removed from the base class (due to being completely unused).
+* Change the ``FrequencyBandEnum`` to use the values 1-6 internally instead of 0-5, as most (all?) places calling for an integer band expect the former.
+* ConfigureScan no longer blocks out all configuration when in simulation mode, allowing for much more extensive unit testing.
+* Add significantly more unit tests, bringing code coverage for the repository up to 100%.
 
 0.7.2
 *****

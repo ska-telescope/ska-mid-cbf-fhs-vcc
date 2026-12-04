@@ -446,7 +446,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         Returns:
             :obj:`tuple[TaskStatus, str]`: The status of the task and an informative message string.
         """
-        self.logger.error("ABORT TASKS RUNNING")
         task_status, msg = super().abort_tasks(task_callback)
 
         return task_status, msg
