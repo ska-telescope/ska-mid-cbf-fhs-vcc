@@ -41,8 +41,8 @@ class VCCBiteApiConfig(FhsDataclass):
 class VCCBiteToneGenApiConfig(FhsDataclass):
     sample_rate: UInt64
     frequency: float
-    magnitude: float
-    band: UInt32
+    magnitude: Annotated[float, Field(ge=0.0, le=1.0)]
+    band: Annotated[UInt32, Field(ge=1, le=5)]
 
 
 class GaussianNoiseDriverApiConfig(FhsDataclass):
@@ -59,7 +59,7 @@ class NoiseDiodeApiConfig(FhsDataclass):
 
 
 class PolarizationCouplerApiConfig(FhsDataclass):
-    correlation_coefficient: float
+    correlation_coefficient: Annotated[float, Field(ge=-1.0, le=1.0)]
     delay_enable: bool
 
 
