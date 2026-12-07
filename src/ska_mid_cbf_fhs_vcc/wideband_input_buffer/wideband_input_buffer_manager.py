@@ -27,7 +27,8 @@ from ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_simulator i
 
 class WidebandInputBufferConfig(FhsDataclass):
     expected_sample_rate: UInt64
-    noise_diode_transition_holdoff_count: int
+    noise_diode_transition_holdoff_count: int = 0  # TODO: completely remove once emulator status updated
+    noise_diode_transition_holdoff_seconds: float = 0.0  # TODO: remove default once emulator status updated
     expected_dish_band: UInt8
     transaction_id: str | None = None
 
