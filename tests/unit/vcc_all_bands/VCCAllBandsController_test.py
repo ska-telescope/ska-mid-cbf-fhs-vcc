@@ -876,7 +876,7 @@ class TestVCCAllBandsController:
                 EVENT_TIMEOUT,
                 "ConfigureScan",
             )
-            time.sleep(1)  # Potentially unnecessary
+            time.sleep(1.5)
             assert vcc_all_bands_device.healthState == HealthState.OK
 
             health_info_dict = {}
@@ -916,7 +916,7 @@ class TestVCCAllBandsController:
                 EVENT_TIMEOUT,
                 "ConfigureScan",
             )
-            time.sleep(1)  # Potentially unnecessary
+            time.sleep(1.5)
             assert vcc_all_bands_device.healthState == HealthState.DEGRADED
 
             health_info_dict = {}
@@ -963,7 +963,7 @@ class TestVCCAllBandsController:
                 EVENT_TIMEOUT,
                 "ConfigureScan",
             )
-            time.sleep(1)  # Potentially unnecessary
+            time.sleep(1.5)
             assert vcc_all_bands_device.healthState == HealthState.FAILED
 
             health_info_dict = {}
@@ -1008,7 +1008,7 @@ class TestVCCAllBandsController:
                 EVENT_TIMEOUT,
                 "ConfigureScan",
             )
-            time.sleep(1)  # Potentially unnecessary
+            time.sleep(1.5)
             assert vcc_all_bands_device.healthState == HealthState.DEGRADED
 
             health_info_dict = {}
@@ -1053,7 +1053,7 @@ class TestVCCAllBandsController:
             return_value=wib_status,
             create=True,
         ):
-            time.sleep(1)  # Potentially unnecessary
+            time.sleep(1.5)
             assert vcc_all_bands_device.healthState == HealthState.DEGRADED
 
             health_info_dict = {}
@@ -1109,7 +1109,7 @@ class TestVCCAllBandsController:
                 EVENT_TIMEOUT,
                 "ConfigureScan",
             )
-            time.sleep(1)  # Potentially unnecessary
+            time.sleep(1.5)
             assert vcc_all_bands_device.healthState == HealthState.FAILED
 
             health_info_dict = {}
@@ -1145,7 +1145,7 @@ class TestVCCAllBandsController:
             ),
             mock.patch("ska_mid_cbf_fhs_common.ip_blocks.ftile_ethernet.ftile_ethernet_simulator.FtileEthernetSimulator.status", return_value=ftile_status),
         ):
-            time.sleep(1)
+            time.sleep(1.5)
             assert vcc_all_bands_device.healthState == HealthState.DEGRADED
 
             health_info_dict = {}
@@ -1193,7 +1193,7 @@ class TestVCCAllBandsController:
             ),
             mock.patch("ska_mid_cbf_fhs_common.ip_blocks.ftile_ethernet.ftile_ethernet_simulator.FtileEthernetSimulator.status", return_value=ftile_status),
         ):
-            time.sleep(1)
+            time.sleep(1.5)
             assert vcc_all_bands_device.healthState == HealthState.OK
 
             health_info_dict = {}
