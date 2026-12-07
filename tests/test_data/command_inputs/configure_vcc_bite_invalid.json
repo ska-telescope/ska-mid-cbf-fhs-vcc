@@ -13,12 +13,12 @@
         "noise_info": {
             "pol_x": {
                 "seed": 1001,
-                "noise_std": 32767,
+                "noise_std": 0.144334,
                 "noise_mean": 0
             },
             "pol_y": {
                 "seed": 1001,
-                "noise_std": 32767,
+                "noise_std": 0.144334,
                 "noise_mean": 0
             }
         },

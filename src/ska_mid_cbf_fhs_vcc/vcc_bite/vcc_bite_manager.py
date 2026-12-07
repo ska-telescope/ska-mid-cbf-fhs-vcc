@@ -1,6 +1,8 @@
 import logging
 from enum import IntEnum
+from typing import Annotated
 
+from pydantic import Field
 from ska_control_model import SimulationMode
 from ska_mid_cbf_fhs_common import FhsDataclass, UInt32, UInt64
 
@@ -30,10 +32,10 @@ class VCCSourceSelectApiConfig(FhsDataclass):
 
 
 class VCCBiteApiConfig(FhsDataclass):
-    band: UInt32 = 1
+    band: Annotated[UInt32, Field(ge=1, le=5)] = 1
     start_time: UInt32 = 0
     sample_rate: UInt64 = 3_960_000_000
-    speed: float = 1
+    speed: Annotated[float, Field(ge=0.0, le=1.5)] = 1
 
 
 class VCCBiteToneGenApiConfig(FhsDataclass):
@@ -45,7 +47,7 @@ class VCCBiteToneGenApiConfig(FhsDataclass):
 
 class GaussianNoiseDriverApiConfig(FhsDataclass):
     seed: UInt32
-    mean: float
+    mean: Annotated[float, Field(ge=-1.0, le=1.0)]
     std_dev: float
 
 
@@ -67,7 +69,7 @@ class SPFRxPacketizerApiConfig(FhsDataclass):
     ethertype: UInt64
     dish_id: UInt32
     hw_src_id: UInt64
-    band: UInt32
+    band: Annotated[UInt32, Field(ge=1, le=5)]
     sample_rate: UInt64
     sample_rate_b: UInt64
     noise_diode_rising_holdoff: float

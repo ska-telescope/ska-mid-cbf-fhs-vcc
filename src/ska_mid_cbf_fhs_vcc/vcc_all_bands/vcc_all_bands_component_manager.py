@@ -139,6 +139,15 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         """The ConfigureScan input dataclass for the VCC All Bands Controller."""
         return VCCAllBandsConfigureScanArgin
 
+    @property
+    def frequency_band(self) -> FrequencyBandEnum:
+        return self._frequency_band
+
+    @frequency_band.setter
+    def frequency_band(self, band: FrequencyBandEnum) -> None:
+        self._frequency_band = band
+        self._clamped_band = int(min(band, 5))
+
     def __init__(
         self,
         *args: Any,
@@ -229,7 +238,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         self._sample_rate: int = 0
         self.input_sample_rate: int = 0
 
-        self.frequency_band: FrequencyBandEnum = FrequencyBandEnum._1
+        self.frequency_band = FrequencyBandEnum._1
         self.frequency_band_offset: list[int] = [0, 0]
 
         self._num_fs = 0
@@ -544,7 +553,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             # FSS Configuration
             result = self.frequency_slice_selection.configure(
                 FrequencySliceSelectionConfig(
-                    band_select=self.frequency_band,
+                    band_select=self._clamped_band,
                     band_start_channel=[0, 1],
                     transaction_id=transaction_id,
                 )
@@ -569,7 +578,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                     transaction_id=transaction_id,
                     expected_sample_rate=self._sample_rate,
                     noise_diode_transition_holdoff_count=configuration.noise_diode_transition_holdoff_count,
-                    expected_dish_band=self.frequency_band,
+                    expected_dish_band=self._clamped_band,
                 )
             )
 
