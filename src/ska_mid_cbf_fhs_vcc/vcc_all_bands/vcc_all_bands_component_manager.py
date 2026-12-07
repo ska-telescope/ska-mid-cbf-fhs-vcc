@@ -74,9 +74,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     expected_dish_id: str | None
     """:obj:`int`: The ID of the dish this VCC is expecting data from."""
 
-    frequency_band: FrequencyBandEnum
-    """:obj:`FrequencyBandEnum`: The frequency band in which this VCC is operating."""
-
     frequency_band_offset: list[int]
     """:obj:`list[int]`: The frequency band offset(s) configured for this VCC.
     Contains two offset values, however the second value is only meaningful when operating in band 5.
@@ -130,6 +127,16 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     """obj:`VCCSourceSelect`: The source of VCC data"""
 
     @property
+    def frequency_band(self) -> FrequencyBandEnum:
+        """:obj:`FrequencyBandEnum`: The frequency band in which this VCC is operating."""
+        return self._frequency_band
+
+    @frequency_band.setter
+    def frequency_band(self, band: FrequencyBandEnum) -> None:
+        self._frequency_band = band
+        self._clamped_band = int(min(band, 5))
+
+    @property
     def config_schema(self) -> dict[str, Any]:
         """The ConfigureScan input JSON schema for the VCC All Bands Controller."""
         return vcc_all_bands_configure_scan_schema
@@ -138,15 +145,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     def config_dataclass(self) -> type[VCCAllBandsConfigureScanArgin]:
         """The ConfigureScan input dataclass for the VCC All Bands Controller."""
         return VCCAllBandsConfigureScanArgin
-
-    @property
-    def frequency_band(self) -> FrequencyBandEnum:
-        return self._frequency_band
-
-    @frequency_band.setter
-    def frequency_band(self, band: FrequencyBandEnum) -> None:
-        self._frequency_band = band
-        self._clamped_band = int(min(band, 5))
 
     def __init__(
         self,
