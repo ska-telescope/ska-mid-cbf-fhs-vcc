@@ -4,7 +4,7 @@ from ska_mid_cbf_fhs_common import MPFloat
 from ska_mid_cbf_fhs_vcc.helpers.power_measurement import VCCPowerMeasurement, VCCXYPowerAccumulator, VCCXYPowerMeasurements
 
 
-class TestVCCPowerAccumulation:
+class TestVCCXYPowerAccumulator:
     def test_accumulator_init_empty(self):
         _ = VCCXYPowerAccumulator()
 

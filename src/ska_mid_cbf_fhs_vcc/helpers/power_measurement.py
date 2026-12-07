@@ -1,24 +1,29 @@
 from __future__ import annotations
 
+from math import isinf, isnan
 from typing import Annotated, Any, cast, overload
 
 from mpmath import mp, mpf
-from pydantic import Field, computed_field
+from pydantic import BeforeValidator, Field, computed_field
 from ska_mid_cbf_fhs_common import FHS_MPMATH_PRECISION, FhsDataclass, FloatLike, MPFloat, UInt64, power_linear_to_db
 
 _MPF_ZERO = MPFloat("0.0")
+_MPF_ONE = MPFloat("1.0")
+
+_MPF_NAN_CONVERT = BeforeValidator(lambda val: _MPF_ZERO if isnan(val) else val)
+_MPF_INF_CONVERT = BeforeValidator(lambda val: (_MPF_ONE if val > 0 else _MPF_ZERO) if isinf(val) else val)
 
 
 class VCCPowerMeasurement(FhsDataclass):
-    total: Annotated[FloatLike, Field(ge=0, le=1)] = MPFloat("0.0")
-    nd_on: Annotated[FloatLike, Field(ge=0, le=1)] = MPFloat("0.0")
-    nd_off: Annotated[FloatLike, Field(ge=0, le=1)] = MPFloat("0.0")
+    total: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_NAN_CONVERT] = _MPF_ZERO
+    nd_on: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_NAN_CONVERT] = _MPF_ZERO
+    nd_off: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_NAN_CONVERT] = _MPF_ZERO
 
 
 class VCCXYPowerMeasurements(FhsDataclass):
     x: VCCPowerMeasurement = VCCPowerMeasurement()
     y: VCCPowerMeasurement = VCCPowerMeasurement()
-    weight: FloatLike = MPFloat("1.0")
+    weight: Annotated[FloatLike, Field(allow_inf_nan=False), _MPF_INF_CONVERT] = _MPF_ONE
 
 
 class VCCPowerMeasurementResponse(FhsDataclass):
@@ -36,7 +41,7 @@ class VCCAveragedPowerMeasurement(FhsDataclass):
 
     def model_post_init(self, _context: Any) -> None:
         mp.dps = FHS_MPMATH_PRECISION
-        self._gain: FloatLike = MPFloat("0.0")
+        self._gain: FloatLike = _MPF_ZERO
 
     @computed_field
     @property
@@ -199,13 +204,13 @@ class VCCXYPowerAccumulator:
 
     def reset(self) -> None:
         """Reset all accumulated values to 0."""
-        self.x_total = MPFloat("0.0")
-        self.x_on = MPFloat("0.0")
-        self.x_off = MPFloat("0.0")
-        self.y_total = MPFloat("0.0")
-        self.y_on = MPFloat("0.0")
-        self.y_off = MPFloat("0.0")
-        self.weight = MPFloat("0.0")
+        self.x_total = _MPF_ZERO
+        self.x_on = _MPF_ZERO
+        self.x_off = _MPF_ZERO
+        self.y_total = _MPF_ZERO
+        self.y_on = _MPF_ZERO
+        self.y_off = _MPF_ZERO
+        self.weight = _MPF_ZERO
 
     def _get_weighted_average(self, combined_power: FloatLike, convert_to_db: bool = False) -> FloatLike:
         """Compute and return the weighted average of a single power measurement component."""
