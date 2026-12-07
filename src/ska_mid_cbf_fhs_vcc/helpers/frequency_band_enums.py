@@ -18,11 +18,11 @@ class FrequencyBandEnum(IntEnum):
 
 def freq_band_dict():
     band_map = {
-        "1": FrequencyBandEnum(1),
-        "2": FrequencyBandEnum(2),
-        "3": FrequencyBandEnum(3),
-        "4": FrequencyBandEnum(4),
-        "5a": FrequencyBandEnum(5),
-        "5b": FrequencyBandEnum(6),
+        "1": FrequencyBandEnum._1,
+        "2": FrequencyBandEnum._2,
+        "3": FrequencyBandEnum._3,
+        "4": FrequencyBandEnum._4,
+        "5a": FrequencyBandEnum._5A,
+        "5b": FrequencyBandEnum._5B,
     }
     return band_map

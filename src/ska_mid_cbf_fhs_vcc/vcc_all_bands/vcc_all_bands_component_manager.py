@@ -528,7 +528,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             else:  # pragma: no cover (TODO: remove once B5 channelizer handling added here)
                 # TODO: Implement routing to the 5 Channelizer once outlined
                 self._reset_data()
-                raise ValueError(f"ConfigureScan failed unsupported band specified: {self.frequency_band}")
+                raise ValueError(f"ConfigureScan failed: unsupported band specified: {configuration.frequency_band}")
 
             # WFS Configuration
             self.log_debug("Wideband Frequency Shifter Configuring..", transaction_id)
