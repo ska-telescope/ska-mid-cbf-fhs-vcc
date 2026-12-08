@@ -816,6 +816,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
             self.vcc_bite_manager.configure(config=configure_vcc_bite_argin)
             self.vcc_source_select = VCCSourceSelect.VCC_BITE
+            self.vcc_bite_manager.start()
 
             self.long_running_command_result_buffer.insert(command_type=CommandType.CONFIGUREVCCBITE, result_code=ResultCode.OK, transaction_id=transaction_id)
             self._set_task_callback(
