@@ -23,9 +23,9 @@ dependencies = [
   "protobuf >= 7.36.2, < 8.0.0",
   "pydantic >= 2.14.3, < 3",
   "ska-tango-testing == 0.10.0",
-  "ska-mid-cbf-fhs-common == 0.9.0+dev.ce859041b",
+  "ska-mid-cbf-fhs-common == 0.9.0+dev.c4355404a",
   "ska-mid-cbf-common == 0.2.14",
-  "ska-mid-cbf-fhs-vcc-grpc-controller == 0.1.1+dev.cfb070d37",
+  "ska-mid-cbf-fhs-vcc-grpc-controller == 0.2.0+dev.c32ca6820",
 ]
 
 [project.scripts]
