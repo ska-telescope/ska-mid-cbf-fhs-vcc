@@ -1373,7 +1373,7 @@ wheels = [
 
 [[package]]
 name = "ska-mid-cbf-fhs-common"
-version = "0.9.0+dev.c4355404a"
+version = "0.9.0+dev.c628e605a"
 source = { registry = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/simple" }
 dependencies = [
     { name = "mpmath" },
@@ -1388,9 +1388,9 @@ dependencies = [
     { name = "ska-tango-testing" },
     { name = "tenacity" },
 ]
-sdist = { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/f35f26ea8b15638897f5aa7b30fb2da6fa706f13e348919ef176c2972247e3c1/ska_mid_cbf_fhs_common-0.9.0+dev.c4355404a.tar.gz", hash = "sha256:f35f26ea8b15638897f5aa7b30fb2da6fa706f13e348919ef176c2972247e3c1" }
+sdist = { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/732349880355663756195f5a19a3ae78394ef9ed785957e3232a187971a6d6c6/ska_mid_cbf_fhs_common-0.9.0+dev.c628e605a.tar.gz", hash = "sha256:732349880355663756195f5a19a3ae78394ef9ed785957e3232a187971a6d6c6" }
 wheels = [
-    { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/469768149457e4518befb76e13ff199bf8323dc16da6ef85618747fcd726970c/ska_mid_cbf_fhs_common-0.9.0+dev.c4355404a-py3-none-any.whl", hash = "sha256:469768149457e4518befb76e13ff199bf8323dc16da6ef85618747fcd726970c" },
+    { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/05236420f99de57552a4383f0a2de18df350a5f44b4352bcaf03ae62e2623d9f/ska_mid_cbf_fhs_common-0.9.0+dev.c628e605a-py3-none-any.whl", hash = "sha256:05236420f99de57552a4383f0a2de18df350a5f44b4352bcaf03ae62e2623d9f" },
 ]
 
 [[package]]
@@ -1443,7 +1443,7 @@ requires-dist = [
     { name = "protobuf", specifier = ">=7.36.2,<8.0.0" },
     { name = "pydantic", specifier = ">=2.14.3,<3" },
     { name = "ska-mid-cbf-common", specifier = "==0.2.14", index = "https://artefact.skao.int/repository/pypi-internal/simple" },
-    { name = "ska-mid-cbf-fhs-common", specifier = "==0.9.0+dev.c4355404a", index = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/simple" },
+    { name = "ska-mid-cbf-fhs-common", specifier = "==0.9.0+dev.c628e605a", index = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/simple" },
     { name = "ska-mid-cbf-fhs-vcc-grpc-controller", specifier = "==0.2.0+dev.c32ca6820", index = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/simple" },
     { name = "ska-tango-testing", specifier = "==0.10.0" },
 ]

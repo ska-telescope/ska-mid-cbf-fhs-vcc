@@ -455,10 +455,12 @@ class VCCBiteManager:
 
         # SPFRx Packetizer
         for api in self._spfrx_packetizer_apis:
-            result = api.deconfigure(config=config_dict)
-            if result == 1:
-                self.logger.error("Could not deconfigure SPFRx Packetizer")
-                return result
+            # TODO: uncomment when driver fixed
+            self.logger.warning("Deconfigure currently broken for SPFRx Packetizer driver, skipping for now")
+            # result = api.deconfigure(config=config_dict)
+            # if result == 1:
+            #     self.logger.error("Could not deconfigure SPFRx Packetizer")
+            #     return result
 
         return 0
 
