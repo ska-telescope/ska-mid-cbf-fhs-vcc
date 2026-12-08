@@ -155,3 +155,39 @@ class TestVCCXYPowerAccumulator:
         MPFloat.assert_almosteq(MPFloat(averaged.x.total_backed_out), MPFloat("-0.6918"), rel_tolerance=None, abs_tolerance=1e-4)
         MPFloat.assert_almosteq(MPFloat(averaged.y.total_backed_out), MPFloat("-0.0214"), rel_tolerance=None, abs_tolerance=1e-4)
         MPFloat.assert_almosteq(MPFloat(averaged.x.headroom), MPFloat("0.7918"), rel_tolerance=None, abs_tolerance=1e-4)
+
+    def test_average_zero_weight(self):
+        acc = VCCXYPowerAccumulator(
+            x_total=1.0,
+            x_on=1.0,
+            x_off=1.0,
+            y_total=1.0,
+            y_on=1.0,
+            y_off=1.0,
+            weight=0.0,
+        )
+        acc.accumulate(
+            x_total=0.5,
+            x_on=0.5,
+            x_off=0.5,
+            y_total=0.6,
+            y_on=0.6,
+            y_off=0.6,
+            weight=0.0,
+        )
+        assert acc.x_total == pytest.approx(0.0)
+        assert acc.y_on == pytest.approx(0.0)
+        assert acc.weight == pytest.approx(0.0)
+
+        averaged = acc.average_and_reset(convert_to_db=False)
+
+        assert acc.x_total == pytest.approx(0.0)
+        assert acc.y_on == pytest.approx(0.0)
+        assert acc.weight == pytest.approx(0.0)
+
+        assert averaged.x.total == pytest.approx(0.0)
+        assert averaged.x.nd_on == pytest.approx(0.0)
+        assert averaged.x.nd_off == pytest.approx(0.0)
+        assert averaged.y.total == pytest.approx(0.0)
+        assert averaged.y.nd_on == pytest.approx(0.0)
+        assert averaged.y.nd_off == pytest.approx(0.0)

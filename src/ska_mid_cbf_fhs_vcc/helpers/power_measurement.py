@@ -10,20 +10,29 @@ from ska_mid_cbf_fhs_common import FHS_MPMATH_PRECISION, FhsDataclass, FloatLike
 _MPF_ZERO = MPFloat("0.0")
 _MPF_ONE = MPFloat("1.0")
 
-_MPF_NAN_CONVERT = BeforeValidator(lambda val: _MPF_ZERO if isnan(val) else val)
-_MPF_INF_CONVERT = BeforeValidator(lambda val: (_MPF_ONE if val > 0 else _MPF_ZERO) if isinf(val) else val)
+
+def _MPF_NAN_CONVERT(val, result_if_nan):
+    return result_if_nan if isnan(mpval := MPFloat(val)) else mpval
+
+
+def _MPF_INF_CONVERT(val, result_if_pos_inf, result_if_neg_inf):
+    return (result_if_pos_inf if mpval > 0 else result_if_neg_inf) if isinf(mpval := MPFloat(val)) else mpval
+
+
+_MPF_MEASUREMENT_VALIDATOR = BeforeValidator(lambda val: _MPF_NAN_CONVERT(val, _MPF_ZERO))
+_MPF_WEIGHT_VALIDATOR = BeforeValidator(lambda val: _MPF_INF_CONVERT(_MPF_NAN_CONVERT(val, _MPF_ZERO), _MPF_ONE, _MPF_ZERO))
 
 
 class VCCPowerMeasurement(FhsDataclass):
-    total: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_NAN_CONVERT] = _MPF_ZERO
-    nd_on: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_NAN_CONVERT] = _MPF_ZERO
-    nd_off: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_NAN_CONVERT] = _MPF_ZERO
+    total: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_MEASUREMENT_VALIDATOR] = _MPF_ZERO
+    nd_on: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_MEASUREMENT_VALIDATOR] = _MPF_ZERO
+    nd_off: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_MEASUREMENT_VALIDATOR] = _MPF_ZERO
 
 
 class VCCXYPowerMeasurements(FhsDataclass):
     x: VCCPowerMeasurement = VCCPowerMeasurement()
     y: VCCPowerMeasurement = VCCPowerMeasurement()
-    weight: Annotated[FloatLike, Field(allow_inf_nan=False), _MPF_INF_CONVERT] = _MPF_ONE
+    weight: Annotated[FloatLike, Field(ge=0, allow_inf_nan=False), _MPF_WEIGHT_VALIDATOR] = _MPF_ONE
 
 
 class VCCPowerMeasurementResponse(FhsDataclass):
@@ -215,6 +224,8 @@ class VCCXYPowerAccumulator:
     def _get_weighted_average(self, combined_power: FloatLike, convert_to_db: bool = False) -> FloatLike:
         """Compute and return the weighted average of a single power measurement component."""
         mp.dps = FHS_MPMATH_PRECISION
+        if self.weight == 0:
+            return _MPF_ZERO
         avg_power = cast(mpf, mp.fdiv(combined_power, self.weight))
         if convert_to_db:
             return power_linear_to_db(avg_power)
