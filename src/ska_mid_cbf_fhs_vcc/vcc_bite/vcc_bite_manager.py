@@ -415,10 +415,12 @@ class VCCBiteManager:
 
         # VCC Bite Tone Gen
         for api in self._vcc_bite_tone_gen_apis:
-            result = api.deconfigure(config=config_dict)
-            if result == 1:
-                self.logger.error("Could not deconfigure VCC Bite Tone Gen")
-                return result
+            # TODO: uncomment when driver fixed
+            self.logger.warning("Deconfigure currently broken for VCC Bite Tone Gen driver, skipping for now")
+            # result = api.deconfigure(config=config_dict)
+            # if result == 1:
+            #     self.logger.error("Could not deconfigure VCC Bite Tone Gen")
+            #     return result
 
         # Gaussian Noise Driver
         for api in self._gaussian_noise_driver_x_apis:
