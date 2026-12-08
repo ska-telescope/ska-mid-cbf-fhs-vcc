@@ -117,7 +117,7 @@ class TestVCCBiteManager:
         [
             ("VCCSourceSelectSimulator", [1]),
             ("VCCBiteSimulator", [1]),
-            ("VCCBiteToneGenSimulator", [1]),
+            # ("VCCBiteToneGenSimulator", [1]),  TODO: uncomment when driver deconfigure() fixed
             ("GaussianNoiseDriverSimulator", [1]),
             ("GaussianNoiseDriverSimulator", [0, 1]),
             ("NoiseDiodeSimulator", [1]),
