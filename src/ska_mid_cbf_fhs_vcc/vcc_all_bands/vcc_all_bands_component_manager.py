@@ -1030,7 +1030,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 xy_avg_power_db.apply_gain(self.fs_gains[0][gain_idx], self.fs_gains[1][gain_idx])
             self.current_power[power_meter_id] = xy_avg_power_db
             self.log_debug(
-                f"Calculated average power for power meter `{power_meter_id}`: {xy_avg_power_db.to_dict()} "
+                f"Calculated average power for power meter `{power_meter_id}`: {xy_avg_power_db.to_json()} "
                 f"(poll_count={self._power_meter_poll_count}, itvl={itvl})"
             )
 
