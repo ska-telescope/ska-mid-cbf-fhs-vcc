@@ -61,8 +61,6 @@ class TestVccControllerGRPCClient:
             assert resp is None
 
     def test_read_power_failed_got_none(self, ctrl_grpc_client: VccControllerGRPCClient):
-        with (
-            mock.patch("ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client.VccControllerGRPCClient.send_request", return_value=None),
-            pytest.raises(RuntimeError),
-        ):
-            ctrl_grpc_client.read_power(band=1)
+        with mock.patch("ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client.VccControllerGRPCClient.send_request", return_value=None):
+            resp = ctrl_grpc_client.read_power(band=1)
+            assert resp is None
