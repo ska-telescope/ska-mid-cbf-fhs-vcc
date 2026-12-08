@@ -48,7 +48,7 @@ midcbf:
     #registry: docker.io/library
     registry: registry.gitlab.com/ska-telescope/ska-mid-cbf/monitor-control/ska-mid-cbf-fhs-vcc
     image: ska-mid-cbf-fhs-vcc
-    tag: 0.8.0-dev.c4ecde556
+    tag: 0.8.0-dev.cab0cdcef
     pullPolicy: IfNotPresent
 
 resources:
@@ -126,7 +126,7 @@ properties:
   emulatorId: "fhs-vcc-emulator-{{.deviceId}}"
   emulatorIpBlockId: ""
   firmwareIpBlockId: ""
-  loggingLevel: "INFO"
+  loggingLevel: "DEBUG"
 
 # the devices in each stack. optionally override any property defined in `properties`. to add extra properties, provide a `properties` dict
 deviceCommand: "FhsVccStackDeviceServer"
@@ -177,7 +177,7 @@ vccAllBandsDevice:
           firmware_ip_block_id: "{{.fpgaCardId}}_receptor{{.receptorId}}_fs_selector_driver"
         PacketValidation:
           emulator_ip_block_id: "vcc_pkt_filter"
-          firmware_ip_block_id: "{{.fpgaCardId}}_receptor{{.receptorId}}_packet_capture_driver"
+          firmware_ip_block_id: "{{.fpgaCardId}}_receptor{{.receptorId}}_dish_packet_filter_driver"
         WidebandFrequencyShifter:
           emulator_ip_block_id: "wideband_frequency_shifter"
           firmware_ip_block_id: "{{.fpgaCardId}}_receptor{{.receptorId}}_band123_frequency_shifter_driver"

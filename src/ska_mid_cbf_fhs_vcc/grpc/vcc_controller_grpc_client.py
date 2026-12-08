@@ -38,7 +38,8 @@ class VccControllerGRPCClient(GRPCClient, VccControllerGRPCClientProtocol):
                 vcc_drivers_pb2.ReadPowerRequest(card=self.card, receptor_idx=self.receptor_idx, band=band),
             )
             if resp is None:
-                raise RuntimeError("Got None as response to read_power call")
+                self.logger.error("Got None as response to read_power call")
+                return None
 
             resp_dict = MessageToDict(resp, preserving_proto_field_name=True)
             self.logger.debug(f"[ReadPowerReply] resp_dict={resp_dict}")
