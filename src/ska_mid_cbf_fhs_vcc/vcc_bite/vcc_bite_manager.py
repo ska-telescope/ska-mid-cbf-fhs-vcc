@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import Field
 from ska_control_model import SimulationMode
-from ska_mid_cbf_fhs_common import FhsDataclass, UInt32, UInt64
+from ska_mid_cbf_fhs_common import FhsDataclass, UInt32, UInt64, convert_dish_id_str_to_uint16
 
 from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import VCCAllBandsConfigureVCCBiteArgin, VCCAllBandsDeconfigureVCCBiteArgin
@@ -320,8 +320,7 @@ class VCCBiteManager:
             local_mac=0,
             remote_mac=0,
             ethertype=0xFEED,
-            # dish_id=config.receiver.dish_id,
-            dish_id=0,
+            dish_id=convert_dish_id_str_to_uint16(config.receiver.dish_id),
             hw_src_id=0,
             band=config.band,
             sample_rate=config.receiver.dish_sample_rate,
