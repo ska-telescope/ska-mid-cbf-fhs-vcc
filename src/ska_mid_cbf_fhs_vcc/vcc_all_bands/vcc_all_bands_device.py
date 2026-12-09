@@ -147,7 +147,7 @@ class VCCAllBandsController(
         max_dim_y=2,
         doc=(
             "Current average total power of the B123 or B45a power meter (depending on current band), in dB. "
-            "Format: `[[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]`"
+            "Format: [[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]"
         ),
     )
     def widebandPower1(self) -> list[list[FloatLike]]:
@@ -156,7 +156,7 @@ class VCCAllBandsController(
 
         Returns:
             :obj:`list[list[FloatLike]]`: The current average total power of the B123 or B45a power meter, in the format:
-                `[[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]`.
+                [[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]
         """
         if self.component_manager.frequency_band in (FrequencyBandEnum._1, FrequencyBandEnum._2):
             measurements = self.component_manager.current_power.get(VCCBandGroup.B123, None)
@@ -175,7 +175,7 @@ class VCCAllBandsController(
         max_dim_y=2,
         doc=(
             "Current average total power of the B5b power meter, in dB. "
-            "Format: `[[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]`"
+            "Format: [[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]"
         ),
     )
     def widebandPower2(self) -> list[list[FloatLike]]:
@@ -184,7 +184,7 @@ class VCCAllBandsController(
 
         Returns:
             :obj:`list[list[FloatLike]]`: The current average total power of the B5b power meter, in the format:
-                `[[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]`.
+                [[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]
         """
         measurements = self.component_manager.current_power.get(VCCBandGroup.B5B, None)
         if measurements is None:
@@ -211,14 +211,14 @@ class VCCAllBandsController(
         dtype=((float,),),
         max_dim_x=26,
         max_dim_y=2,
-        doc="FS gains in dB for X and Y polarizations. Format: `[[fs1_gain_polX, fs2_gain_polX, ...], [fs1_gain_polY, fs2_gain_polY, ...]]`",
+        doc="FS gains in dB for X and Y polarizations. Format: [[fs1_gain_polX, fs2_gain_polX, ...], [fs1_gain_polY, fs2_gain_polY, ...]]",
     )
     def vccGains(self) -> list[list[FloatLike]]:
         """Read-only Tango attribute specifying the configured FS gains in dB for both the X and Y polarization.
 
         Returns:
             :obj:`list[list[FloatLike]]`: The configured FS gains, in the format:
-                `[[fs1_gain_polX, fs2_gain_polX, ...], [fs1_gain_polY, fs2_gain_polY, ...]]`.
+                [[fs1_gain_polX, fs2_gain_polX, ...], [fs1_gain_polY, fs2_gain_polY, ...]]
         """
         return self.component_manager.fs_gains
 
@@ -226,7 +226,7 @@ class VCCAllBandsController(
         dtype=((float,),),
         max_dim_x=26,
         max_dim_y=2,
-        doc=("Current average total power of each FS power meter, in dB. Format: `[[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]`"),
+        doc=("Current average total power of each FS power meter, in dB. Format: [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]"),
     )
     def vccPower(self) -> list[list[FloatLike]]:
         """Read-only Tango attribute specifying the current average total power of each FS power meter,
@@ -234,7 +234,7 @@ class VCCAllBandsController(
 
         Returns:
             :obj:`list[list[FloatLike]]`: The current average total power of each FS power meter, in the format:
-                `[[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]`.
+                [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]
         """
         return self._generate_fs_power_attr(lambda power_measurement: power_measurement.total_backed_out)
 
@@ -244,7 +244,7 @@ class VCCAllBandsController(
         max_dim_y=2,
         doc=(
             "Current average noise-diode-ON power of each FS power meter, in dB. "
-            "Format: `[[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]`"
+            "Format: [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]"
         ),
     )
     def ndOnPower(self) -> list[list[FloatLike]]:
@@ -253,7 +253,7 @@ class VCCAllBandsController(
 
         Returns:
             :obj:`list[list[FloatLike]]`: The current average noise-diode-ON power of each FS power meter, in the format:
-                `[[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]`.
+                [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]
         """
         return self._generate_fs_power_attr(lambda power_measurement: power_measurement.nd_on_backed_out)
 
@@ -263,7 +263,7 @@ class VCCAllBandsController(
         max_dim_y=2,
         doc=(
             "Current average noise-diode-OFF power of each FS power meter, in dB. "
-            "Format: `[[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]`"
+            "Format: [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]"
         ),
     )
     def ndOffPower(self) -> list[list[FloatLike]]:
@@ -272,7 +272,7 @@ class VCCAllBandsController(
 
         Returns:
             :obj:`list[list[FloatLike]]`: The current average noise-diode-OFF power of each FS power meter, in the format:
-                `[[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]`.
+                [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]
         """
         return self._generate_fs_power_attr(lambda power_measurement: power_measurement.nd_off_backed_out)
 
@@ -280,14 +280,14 @@ class VCCAllBandsController(
         dtype=((float,),),
         max_dim_x=26,
         max_dim_y=2,
-        doc=("Current headroom of each FS, in dB. Format: `[[fs1_hr_x, fs2_hr_x, ...], [fs1_hr_y, fs2_hr_y, ...]]`"),
+        doc=("Current headroom of each FS, in dB. Format: [[fs1_hr_x, fs2_hr_x, ...], [fs1_hr_y, fs2_hr_y, ...]]"),
     )
     def headrooms(self) -> list[list[FloatLike]]:
         """Read-only Tango attribute specifying the current headroom of each FS, in dB, for both the X and Y polarization.
 
         Returns:
             :obj:`list[list[FloatLike]]`: The current headroom of each FS, in the format:
-                `[[fs1_hr_x, fs2_hr_x, ...], [fs1_hr_y, fs2_hr_y, ...]]`.
+                [[fs1_hr_x, fs2_hr_x, ...], [fs1_hr_y, fs2_hr_y, ...]]
         """
         return self._generate_fs_power_attr(lambda power_measurement: power_measurement.headroom)
 

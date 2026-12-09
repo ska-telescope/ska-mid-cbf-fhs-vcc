@@ -7,7 +7,7 @@ This project adheres to `Semantic Versioning <http://semver.org/>`_.
 
 0.8.0
 *****
-* CIP-6290: Updates for gRPC integration:
+* CIP-6479: Updates for gRPC integration:
 
   * Update ``firmware_ip_block_id``'s to match actual driver names.
   * Add the ``grpc_host``, ``grpc_port``, ``fpga_card_id``, and ``receptor_id`` device properties to the ``VCCAllBandsController``.
