@@ -243,8 +243,7 @@ class VCCAllBandsController(
         max_dim_x=26,
         max_dim_y=2,
         doc=(
-            "Current average noise-diode-ON power of each FS power meter, in dB. "
-            "Format: [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]"
+            "Current average noise-diode-ON power of each FS power meter, in dB. Format: [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]"
         ),
     )
     def ndOnPower(self) -> list[list[FloatLike]]:

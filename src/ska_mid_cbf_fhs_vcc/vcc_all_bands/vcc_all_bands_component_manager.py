@@ -575,7 +575,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 WidebandInputBufferConfig(
                     transaction_id=transaction_id,
                     expected_sample_rate=self._sample_rate,
-                    noise_diode_transition_holdoff_count=configuration.noise_diode_transition_holdoff_count,
+                    noise_diode_transition_holdoff_seconds=configuration.noise_diode_transition_holdoff_count,
                     expected_dish_band=self._clamped_band,
                 )
             )
