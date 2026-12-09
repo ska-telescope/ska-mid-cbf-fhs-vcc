@@ -42,7 +42,6 @@ class VccControllerGRPCClient(GRPCClient, VccControllerGRPCClientProtocol):
                 return None
 
             resp_dict = MessageToDict(resp, preserving_proto_field_name=True)
-            self.logger.debug(f"[ReadPowerReply] resp_dict={resp_dict}")
             resp_dc = VCCPowerMeasurementResponse.from_dict(resp_dict)
 
             return resp_dc

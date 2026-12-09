@@ -112,7 +112,7 @@ properties:
   deviceId: "{{ .deviceId }}"
   deviceVersionNum: "0.0.1"
   deviceGitlabHash: "0"
-  simulationMode: "0"
+  simulationMode: "1"
   emulationMode: "{{ .unitEmulationMode }}"
   emulatorPort: "5001"
   emulatorStatusCacheUrl: "status-cache-service"
@@ -126,7 +126,7 @@ properties:
   emulatorId: "fhs-vcc-emulator-{{.deviceId}}"
   emulatorIpBlockId: ""
   firmwareIpBlockId: ""
-  loggingLevel: "DEBUG"
+  loggingLevel: "INFO"
 
 # the devices in each stack. optionally override any property defined in `properties`. to add extra properties, provide a `properties` dict
 deviceCommand: "FhsVccStackDeviceServer"
@@ -316,8 +316,14 @@ VCCUnits:
     switchIp: "127.0.0.1"
     instancesRange: [1, 6]
     fpgaCardId: "t1390"
-    toleration: "vcc-1"
-    affinity: "vcc-1"
+    # toleration: "vcc-1"
+    # affinity: "vcc-1"
+
+vccGrpcController:
+  host: "192.168.8.35"
+  ports:
+    card1: "50051"
+    card2: "50052"
 
 # --- DEVICE SERVER SIMULATION --- #
 
@@ -325,10 +331,3 @@ VCCUnits:
 # set simulated to true to deploy VCCAllBandsController simulators
 standaloneSimulator: false
 simDeviceCommand: "SimVCCAllBandsController"
-
-
-vccGrpcController:
-  host: "192.168.8.35"
-  ports:
-    card1: "50051"
-    card2: "50052"
