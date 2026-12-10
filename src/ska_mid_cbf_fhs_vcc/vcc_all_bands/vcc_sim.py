@@ -27,9 +27,8 @@ VCC_SIM_DEFAULT_ATTRIBUTE_VALUES = {
     "healthState": HealthState.OK,  # healthState updated here on top of sim base for unit tests
     "healthInfo": "",
     "expectedDishId": "",
-    "requestedRFIHeadroom": [0],
-    "vccGains": [0],
-    "vlanLookup": {},
+    "vccGains": [[0.0] * 26] * 2,
+    "vlanLookup": [],
     "frequencyBand": FrequencyBandEnum._1,
     "inputSampleRate": 0,
     "frequencyBandOffset": [0],
@@ -88,12 +87,6 @@ class SimVCCAllBandsCM(SimModeCMBase):
                         "subarrayID": None,
                     },
                 },
-                "AutoSetFilterGains": {
-                    "allowed": True,
-                    "allowed_states": ["ON"],
-                    "result_code": "OK",
-                    "message": "AutoSetFilterGains completed OK",
-                },
                 "ConfigureVCCBite": {
                     "allowed": True,
                     "allowed_states": ["ON"],
@@ -111,7 +104,6 @@ class SimVCCAllBandsCM(SimModeCMBase):
         self.configure_scan = partial(self.sim_command, command_name="ConfigureScan", transaction_id="TEST_CS")
         self.go_to_idle = partial(self.sim_command, command_name="GoToIdle", transaction_id="TEST_GTI")
         self.update_subarray_membership = partial(self.sim_command, command_name="UpdateSubarrayMembership", transaction_id="TEST_USM")
-        self.auto_set_filter_gains = partial(self.sim_command, command_name="AutoSetFilterGains", transaction_id="TEST_ASFG")
         self.configure_vcc_bite = partial(self.sim_command, command_name="ConfigureVCCBite", transaction_id="TEST_CVB")
         self.deconfigure_vcc_bite = partial(self.sim_command, command_name="DeconfigureVCCBite", transaction_id="TEST_DVB")
 
@@ -136,11 +128,7 @@ class SimVCCAllBandsCM(SimModeCMBase):
         return self.get_attribute_override("frequencyBandOffset")
 
     @property
-    def last_requested_headrooms(self: SimVCCAllBandsCM) -> list[int]:
-        return self.get_attribute_override("requestedRFIHeadroom")
-
-    @property
-    def vcc_gains(self: SimVCCAllBandsCM) -> list[int]:
+    def fs_gains(self: SimVCCAllBandsCM) -> list[int]:
         return self.get_attribute_override("vccGains")
 
     @property

@@ -25,11 +25,16 @@ class VCCStreamMergeStatusLutEntry(FhsDataclass):
 class VCCStreamMergeStatus(FhsDataclass):
     mac_destination: UInt64  # Destination MAC Address.
     vid: UInt16  # VLAN identifier.
-    vcc_id: UInt16  # VCC ID.
-    fs_id: UInt16  # Frequency Slice ID.
-    fs_index: UInt8  # Frequency Slice ID.
-    packet_count: UInt32  # Packet count.
-    lut: list[VCCStreamMergeStatusLutEntry | None]
+    vcc_id: UInt16
+    fs_id: UInt16
+    fs_index: UInt8 = 0  # TODO: remove default or remove completely once emulator and/or driver status updated
+    timestamp: UInt64 = 0  # TODO: remove default once emulator status updated
+    psn: list[UInt8] = Field(default_factory=list)  # TODO: remove default once emulator status updated
+    packet_count: UInt32
+    diag_stop_monitor: UInt16 = 0  # TODO: remove default once emulator status updated
+    lut: list[VCCStreamMergeStatusLutEntry | None] = Field(
+        default_factory=list
+    )  # TODO: remove default or remove completely once emulator and/or driver status updated
 
 
 class VCCStreamMergeConfigureArgin(FhsDataclass):
@@ -39,11 +44,6 @@ class VCCStreamMergeConfigureArgin(FhsDataclass):
 
 class VCCStreamMergeManager(BaseIPBlockManager[VCCStreamMergeConfig, VCCStreamMergeStatus]):
     """VCC Stream Merge IP block manager."""
-
-    @property
-    def config_dataclass(self) -> type[VCCStreamMergeConfig]:
-        """:obj:`type[VCCStreamMergeConfig]`: The configuration dataclass for the VCC Stream Merge block."""
-        return VCCStreamMergeConfig
 
     @property
     def status_dataclass(self) -> type[VCCStreamMergeStatus]:

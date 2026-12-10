@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 import requests
@@ -7,13 +8,14 @@ from ska_mid_cbf_fhs_common import AdminOnline
 class VccAdminOnline(AdminOnline):
     def __init__(
         self,
-        *args: Any,
+        logger: logging.Logger,
+        simulation_mode: bool,
         emulator_id: str,
         emulator_port: str,
         emulation_mode: bool,
         **kwargs: Any,
     ):
-        super().__init__(*args, **kwargs)
+        super().__init__(logger, simulation_mode, **kwargs)
 
         self.emulator_state_request = f"{emulator_id}:{emulator_port}/state"
         self.emulation_mode = emulation_mode

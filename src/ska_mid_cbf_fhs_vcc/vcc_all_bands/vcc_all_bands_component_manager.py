@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import copy
 import logging
 import os
 import textwrap
-from collections.abc import Callable
-from math import isnan
+from collections.abc import Callable, Iterable
+from math import lcm
 from threading import Event
 from typing import TYPE_CHECKING, Any
 
@@ -18,11 +17,13 @@ from ska_mid_cbf_fhs_common import (
     FhsControllerComponentManagerBase,
     FhsState,
     FhsValidationError,
+    FloatLike,
     FtileEthernetConfig,
     FtileEthernetManager,
+    PollingThread,
     WidebandPowerMeterConfig,
     WidebandPowerMeterManager,
-    calculate_gain_multiplier,
+    gain_linear_to_db,
 )
 
 from ska_mid_cbf_fhs_vcc.b123_vcc_osppfb_channelizer.b123_vcc_osppfb_channelizer_manager import (
@@ -30,13 +31,23 @@ from ska_mid_cbf_fhs_vcc.b123_vcc_osppfb_channelizer.b123_vcc_osppfb_channelizer
     B123VccOsppfbChannelizerManager,
 )
 from ska_mid_cbf_fhs_vcc.frequency_slice_selection.frequency_slice_selection_manager import FrequencySliceSelectionConfig, FrequencySliceSelectionManager
+from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client import VccControllerGRPCClient
+from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client_protocol import VccControllerGRPCClientProtocol
+from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client_sim import VccControllerGRPCClientSim
+from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
 from ska_mid_cbf_fhs_vcc.helpers.frequency_band_enums import FrequencyBandEnum, VCCBandGroup, freq_band_dict
+from ska_mid_cbf_fhs_vcc.helpers.power_measurement import (
+    VCCPowerMeasurement,
+    VCCPowerMeasurementResponse,
+    VCCXYAveragedPowerMeasurements,
+    VCCXYPowerAccumulator,
+    VCCXYPowerMeasurements,
+)
 from ska_mid_cbf_fhs_vcc.packet_validation.packet_validation_manager import PacketValidationManager
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.schemas.configure_scan import vcc_all_bands_configure_scan_schema
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.schemas.configure_vcc_bite import vcc_all_bands_configure_vcc_bite_schema
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.utils.admin_online import VccAdminOnline
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import (
-    VCCAllBandsAutoSetFilterGainsArgin,
     VCCAllBandsConfigureScanArgin,
     VCCAllBandsConfigureVCCBiteArgin,
     VCCAllBandsDeconfigureVCCBiteArgin,
@@ -63,9 +74,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     expected_dish_id: str | None
     """:obj:`int`: The ID of the dish this VCC is expecting data from."""
 
-    frequency_band: FrequencyBandEnum
-    """:obj:`FrequencyBandEnum`: The frequency band in which this VCC is operating."""
-
     frequency_band_offset: list[int]
     """:obj:`list[int]`: The frequency band offset(s) configured for this VCC.
     Contains two offset values, however the second value is only meaningful when operating in band 5.
@@ -75,14 +83,14 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     input_sample_rate: int
     """:obj:`int`: The input sample rate of this VCC."""
 
-    vcc_gains: list[float]
-    """:obj:`list[float]`: The currently applied gain multipliers for VCC coarse channels."""
+    fs_gains: list[list[FloatLike]]
+    """:obj:`list[list[FloatLike]]`: FS gains in dB for X and Y polarizations. Format: [[fs1_gain_x, fs2_gain_x, ...], [fs1_gain_y, fs2_gain_y, ...]]"""
+
+    current_power: dict[VCCBandGroup | int, VCCXYAveragedPowerMeasurements]
+    """:obj:`dict[VCCBandGroup | int, VCCXYAveragedPowerMeasurements]`: Current average power measurements for all power meters."""
 
     vlan_lookup: dict
     """dict containing the FS to VLAN mappings, parsed from the YAML file"""
-
-    last_requested_headrooms: list[float]
-    """:obj:`list[float]`: The requested headrooms from the most recent call to AutoSetFilterGains."""
 
     ethernet_200g: FtileEthernetManager
     """:obj:`FtileEthernetManager`: The IP block manager for the F-tile Ethernet block."""
@@ -109,11 +117,24 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     """:obj:`dict[VCCBandGroup | int, WidebandPowerMeterManager]`: Dictionary containing the IP block managers
     for all Wideband Power Meters, mapped by either band group (B123, etc) or FS index (1 to 26)."""
 
+    ctrl_grpc_client: VccControllerGRPCClientProtocol
+    """:obj:`VccControllerGRPCClientProtocol`: The controller level GRPC client (or simulator)."""
+
     vcc_bite_manager: VCCBiteManager
     """:obj:`VCCBiteManager`: The manager object for VCC Bite"""
 
     vcc_source_select: VCCSourceSelect
     """obj:`VCCSourceSelect`: The source of VCC data"""
+
+    @property
+    def frequency_band(self) -> FrequencyBandEnum:
+        """:obj:`FrequencyBandEnum`: The frequency band in which this VCC is operating."""
+        return self._frequency_band
+
+    @frequency_band.setter
+    def frequency_band(self, band: FrequencyBandEnum) -> None:
+        self._frequency_band = band
+        self._clamped_band = int(min(band, 5))
 
     @property
     def config_schema(self) -> dict[str, Any]:
@@ -142,7 +163,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         """
         Args:
             *args (:obj:`Any`): Any arbitrary positional arguments to pass to the superclass constructor.
-            device (:obj:`FhsBaseDevice`): A reference to the controller device instance.
+            device (:obj:`VCCAllBandsController`): A reference to the controller device instance.
             logger (:obj:`logging.Logger`): A logger instance to be used by this component manager.
             simulation_mode (:obj:`SimulationMode`, optional): Whether the controller is deployed
                 in simulation mode (SimulationMode.TRUE) or not (SimulationMode.FALSE).
@@ -174,16 +195,31 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             **kwargs,
         )
         self.device = device
+        self._vcc_id = self.device.device_id
 
-        self.log_debug(f"LRC Result Buffer Size: {self.long_running_command_result_buffer.max_size}")
+        if (simulation_mode is SimulationMode.TRUE) or emulation_mode:
+            self.ctrl_grpc_client = VccControllerGRPCClientSim(
+                logger=logger,
+            )
+        else:
+            self.ctrl_grpc_client = VccControllerGRPCClient(
+                logger=logger,
+                card=str(self.device.fpga_card_id),
+                receptor_idx=int(self.device.receptor_id),
+                host=str(self.device.grpc_host),
+                port=str(self.device.grpc_port),
+            )
 
-        self.vcc_bite_manager = VCCBiteManager(logger=logger)
+        self.vcc_bite_manager = VCCBiteManager(
+            logger=logger,
+            grpc_host=str(self.device.grpc_host),
+            grpc_port=str(self.device.grpc_port),
+            simulation_mode=SimulationMode(simulation_mode | emulation_mode),
+            card_name=str(self.device.fpga_card_id),
+            receptor_id=str(self.device.receptor_id),
+        )
         self.vcc_source_select = VCCSourceSelect.ETHERNET_200GB
 
-        self._sample_rate = 0
-
-    def _device_specific_setup(self) -> None:
-        """Set up initial members/attributes/etc specific to the controller subclass. Executed as part of __init__."""
         self.admin_mode_online_check = VccAdminOnline(
             logger=self.logger,
             simulation_mode=(self.simulation_mode is SimulationMode.TRUE),
@@ -192,26 +228,34 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             emulation_mode=self.emulation_mode,
         )
 
-        self._vcc_id = self.device.device_id
         self._config_id = ""
         self._scan_id = 0
-
         self.subarray_id = 0
         self.expected_dish_id = None
 
-        self.frequency_band: FrequencyBandEnum = FrequencyBandEnum._1
-        self.frequency_band_offset: list[int] = [0, 0]
-
+        self._sample_rate: int = 0
         self.input_sample_rate: int = 0
 
-        # vcc channels * number of polarizations
+        self.frequency_band = FrequencyBandEnum._1
+        self.frequency_band_offset: list[int] = [0, 0]
+
         self._num_fs = 0
-        self._num_vcc_gains = 0
+        self._num_coarse_channels = 0
+        self._num_coarse_channel_gains = 0
+        self._fs_id_range: Iterable[int] = []
 
         self._fs_lanes = []
+        self._coarse_channel_gains: list[float] = []
+        self.fs_gains: list[list[FloatLike]] = []
 
-        self.vcc_gains: list[float] = []
-        self.last_requested_headrooms: list[float] = []
+        self._power_meter_measurement_intervals: dict[VCCBandGroup | int, int] = {}
+        self._power_meter_measurement_accums: dict[VCCBandGroup | int, VCCXYPowerAccumulator] = {}
+        self._power_meter_poll_count = 0
+        self._power_meter_poll_reset = 1
+
+        self.current_power: dict[VCCBandGroup | int, VCCXYAveragedPowerMeasurements] = {}
+
+        self._create_power_meter_polling_thread()
 
         self.vlan_lookup = {}
         vlan_mapping_file = os.getenv("VCC_PRODUCT_PATH", "/app/mnt/vcc") + "/vcc-product-definitions.yaml"
@@ -220,16 +264,29 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     def _init_ip_block_managers(self) -> list[BaseIPBlockManager[Any, Any]]:
         """Instantiate all the IP block managers for the VCC controller."""
 
-        self.ethernet_200g = FtileEthernetManager(**self._ip_block_props("Ethernet200Gb", additional_props=["ethernet_mode"]))
-        self.b123_vcc = B123VccOsppfbChannelizerManager(**self._ip_block_props("B123VccOsppfbChannelizer"))
-        self.frequency_slice_selection = FrequencySliceSelectionManager(**self._ip_block_props("FrequencySliceSelection"))
-        self.packet_validation = PacketValidationManager(**self._ip_block_props("PacketValidation"))
-        self.wideband_frequency_shifter = WidebandFrequencyShifterManager(**self._ip_block_props("WidebandFrequencyShifter"))
-        self.wideband_input_buffer = WidebandInputBufferManager(**self._ip_block_props("WidebandInputBuffer"))
-        self.vcc_stream_merges: dict[int, VCCStreamMergeManager] = {i: VCCStreamMergeManager(**self._ip_block_props(f"VCCStreamMerge{i}")) for i in range(1, 3)}
+        self.ethernet_200g = FtileEthernetManager(
+            firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("Ethernet200Gb", additional_props=["ethernet_mode"])
+        )
+        self.b123_vcc = B123VccOsppfbChannelizerManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("B123VccOsppfbChannelizer"))
+        self.frequency_slice_selection = FrequencySliceSelectionManager(
+            firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("FrequencySliceSelection")
+        )
+        self.packet_validation = PacketValidationManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("PacketValidation"))
+        self.wideband_frequency_shifter = WidebandFrequencyShifterManager(
+            firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("WidebandFrequencyShifter")
+        )
+        self.wideband_input_buffer = WidebandInputBufferManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props("WidebandInputBuffer"))
+        self.vcc_stream_merges: dict[int, VCCStreamMergeManager] = {
+            i: VCCStreamMergeManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props(f"VCCStreamMerge{i}")) for i in range(1, 3)
+        }
         self.wideband_power_meters: dict[VCCBandGroup | int, WidebandPowerMeterManager] = {
-            **{band_group: WidebandPowerMeterManager(**self._ip_block_props(f"{band_group.value.upper()}WidebandPowerMeter")) for band_group in VCCBandGroup},
-            **{i: WidebandPowerMeterManager(**self._ip_block_props(f"FS{i}WidebandPowerMeter")) for i in range(1, 27)},
+            **{
+                band_group: WidebandPowerMeterManager(
+                    firmware_api_class=VccDriverGRPCClient, **self._ip_block_props(f"{band_group.value.upper()}WidebandPowerMeter")
+                )
+                for band_group in VCCBandGroup
+            },
+            **{i: WidebandPowerMeterManager(firmware_api_class=VccDriverGRPCClient, **self._ip_block_props(f"FS{i}WidebandPowerMeter")) for i in range(1, 27)},
         }
 
         return [
@@ -277,6 +334,10 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
         for wideband_power_meter in self.wideband_power_meters.values():
             wideband_power_meter.recover()
+
+        self._stop_power_meter_polling()
+
+        self.log_info("Teardown complete.")
 
     def configure_scan(
         self,
@@ -334,29 +395,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         """
         return self.submit_task(
             func=self._update_subarray_membership,
-            args=[argin],
-            task_callback=task_callback,
-        )
-
-    def auto_set_filter_gains(
-        self: VCCAllBandsComponentManager,
-        argin: str,
-        task_callback: Callable,
-    ) -> tuple[TaskStatus, str]:
-        """Submit the task to start running the AutoSetFilterGains command implementation.
-
-        Args:
-            argin (:obj:`str`): JSON String following the auto set filter gains command schema
-                Requested RFI headroom, in decibels (dB).
-                Must be a list containing either a single value to apply to all frequency slices,
-                or a value per frequency slice to be applied separately.
-            task_callback (:obj:`Callable`): A callback to run when the task status changes.
-
-        Returns:
-            :obj:`tuple[TaskStatus, str]`: The status of the task and an informative message string.
-        """
-        return self.submit_task(
-            func=self._auto_set_filter_gains,
             args=[argin],
             task_callback=task_callback,
         )
@@ -439,6 +477,9 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             transaction_id = configuration.transaction_id
             self.transaction_ids_per_command[CommandType.CONFIGURESCAN] = transaction_id
 
+            # stop power meter polling if currently running to safely change power meter configs
+            self._stop_power_meter_polling()
+
             # WIB must be stopped prior to reconfiguration if the sample rate changed
             wib_stop_required = configuration.dish_sample_rate != self._sample_rate and self._sample_rate != 0
             self._sample_rate = configuration.dish_sample_rate
@@ -448,73 +489,79 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             self.frequency_band_offset[0] = configuration.frequency_band_offset_stream1
             self.frequency_band_offset[1] = configuration.frequency_band_offset_stream2
 
-            self.log_info(f"Configuring VCC {self._vcc_id} - Config ID: {self._config_id}, Freq Band: {self.frequency_band.value}", transaction_id)
+            self.log_info(f"Configuring VCC {self._vcc_id} - Config ID: {self._config_id}, Freq Band: {self.frequency_band}", transaction_id)
 
             match self.frequency_band:
                 case FrequencyBandEnum._1 | FrequencyBandEnum._2:
                     self._num_fs = 10
+                    self._num_coarse_channels = 10
+                    self._fs_id_range = range(9, 19)
                 case FrequencyBandEnum._3 | FrequencyBandEnum._4:
                     self._reset_data()
                     raise ValueError("Bands 3/4 not implemented")
                     # self._num_fs = 15
+                    # self._num_coarse_channels = 15
                 case _:
-                    self._reset_data()
-                    raise ValueError("Bands 5A/B not implemented")
-                    # self._num_fs = 26
+                    self._num_fs = 26
+                    self._num_coarse_channels = 30
+                    self._fs_id_range = range(1, 27)
 
-            # number of channels * number of polarizations
-            self._num_vcc_gains = self._num_fs * 2
-
-            self.vcc_gains = configuration.vcc_gains_stream_1
-
-            if len(self.vcc_gains) != self._num_vcc_gains:
+            self._num_coarse_channel_gains = self._num_coarse_channels * 2
+            if len(configuration.vcc_gains_stream_1) != self._num_coarse_channel_gains:
                 self._reset_data()
-                raise ValueError(f"Incorrect number of gain values supplied: {self.vcc_gains} != {self._num_vcc_gains}")
+                raise ValueError(f"Incorrect number of gain values supplied: {configuration.vcc_gains_stream_1} != {self._num_coarse_channel_gains}")
 
-            if not self.simulation_mode:
-                # VCC123 Channelizer Configuration
-                self.log_debug("VCC123 Channelizer Configuring..", transaction_id)
-                if self.frequency_band in {FrequencyBandEnum._1, FrequencyBandEnum._2}:
-                    result = self.b123_vcc.configure(
-                        B123VccOsppfbChannelizerConfigureArgin(sample_rate=self._sample_rate, gains=self.vcc_gains, transaction_id=transaction_id)
-                    )
+            cc_fs_idxs = range(self._num_fs)  # TODO: placeholder until coarse channel idx -> fs_id mapping is known
+            self._coarse_channel_gains = configuration.vcc_gains_stream_1
+            self.fs_gains = [
+                [gain_linear_to_db(configuration.vcc_gains_stream_1[i]) for i in cc_fs_idxs],
+                [gain_linear_to_db(configuration.vcc_gains_stream_1[self._num_coarse_channels + i]) for i in cc_fs_idxs],
+            ]
 
-                    if result == 1:
-                        self.log_error("Configuration of VCC123 Channelizer failed.", transaction_id)
-                        self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
-                        self._reset_data()
-                        raise RuntimeError("Configuration of VCC123 failed.")
-
-                else:
-                    # TODO: Implement routing to the 5 Channelizer once outlined
-                    self._reset_data()
-                    raise ValueError(f"ConfigureScan failed unsupported band specified: {self.frequency_band}")
-
-                # WFS Configuration
-                self.log_debug("Wideband Frequency Shifter Configuring..", transaction_id)
-                result = self.wideband_frequency_shifter.configure(
-                    WidebandFrequencyShifterConfig(shift_frequency=self.frequency_band_offset[0], transaction_id=transaction_id)
-                )
-                if result == 1:
-                    self.log_error("Configuration of Wideband Frequency Shifter failed.", transaction_id)
-                    self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
-                    self._reset_data()
-                    raise RuntimeError("Configuration of Wideband Frequency Shifter failed.")
-
-                # FSS Configuration
-                result = self.frequency_slice_selection.configure(
-                    FrequencySliceSelectionConfig(
-                        band_select=self.frequency_band.value + 1,
-                        band_start_channel=[0, 1],
-                        transaction_id=transaction_id,
-                    )
+            # VCC123 Channelizer Configuration
+            self.log_debug("VCC123 Channelizer Configuring..", transaction_id)
+            # TODO: simulation mode check temporary to allow certain unit testing until 30-channel VCC driver/emulator implemented
+            if self.frequency_band in {FrequencyBandEnum._1, FrequencyBandEnum._2} or self.simulation_mode is SimulationMode.TRUE:
+                result = self.b123_vcc.configure(
+                    B123VccOsppfbChannelizerConfigureArgin(sample_rate=self._sample_rate, gains=self._coarse_channel_gains, transaction_id=transaction_id)
                 )
 
                 if result == 1:
-                    self.log_error("Configuration of FS Selection failed.", transaction_id)
+                    self.log_error("Configuration of VCC123 Channelizer failed.", transaction_id)
                     self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
                     self._reset_data()
-                    raise RuntimeError("Configuration of FS Selection failed.")
+                    raise RuntimeError("Configuration of VCC123 failed.")
+
+            else:  # pragma: no cover (TODO: remove once B5 channelizer handling added here)
+                # TODO: Implement routing to the 5 Channelizer once outlined
+                self._reset_data()
+                raise ValueError(f"ConfigureScan failed: unsupported band specified: {configuration.frequency_band}")
+
+            # WFS Configuration
+            self.log_debug("Wideband Frequency Shifter Configuring..", transaction_id)
+            result = self.wideband_frequency_shifter.configure(
+                WidebandFrequencyShifterConfig(shift_frequency=self.frequency_band_offset[0], transaction_id=transaction_id)
+            )
+            if result == 1:
+                self.log_error("Configuration of Wideband Frequency Shifter failed.", transaction_id)
+                self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
+                self._reset_data()
+                raise RuntimeError("Configuration of Wideband Frequency Shifter failed.")
+
+            # FSS Configuration
+            result = self.frequency_slice_selection.configure(
+                FrequencySliceSelectionConfig(
+                    band_select=self._clamped_band,
+                    band_start_channel=[0, 1],
+                    transaction_id=transaction_id,
+                )
+            )
+
+            if result == 1:
+                self.log_error("Configuration of FS Selection failed.", transaction_id)
+                self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
+                self._reset_data()
+                raise RuntimeError("Configuration of FS Selection failed.")
 
             # WIB Configuration
             if wib_stop_required and self.wideband_input_buffer.stop().await_result() == 1:
@@ -528,8 +575,8 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 WidebandInputBufferConfig(
                     transaction_id=transaction_id,
                     expected_sample_rate=self._sample_rate,
-                    noise_diode_transition_holdoff_count=configuration.noise_diode_transition_holdoff_count,
-                    expected_dish_band=self.frequency_band.value + 1,  # FW Drivers rely on integer indexes, that are 1-based
+                    noise_diode_transition_holdoff_seconds=configuration.noise_diode_transition_holdoff_count,
+                    expected_dish_band=self._clamped_band,
                 )
             )
 
@@ -541,85 +588,89 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
             self.wideband_input_buffer.expected_dish_id = self.expected_dish_id
 
-            if not self.simulation_mode:
-                # Pre-channelizer WPM Configuration
-                self.log_debug("Pre-channelizer Wideband Power Meters Configuring..", transaction_id)
-                self._pre_channelizer_power_meter_configs = {
-                    VCCBandGroup.B123: configuration.b123_power_meter,
-                    VCCBandGroup.B45A: configuration.b45_1_power_meter,
-                    VCCBandGroup.B5B: configuration.b45_2_power_meter,
-                }
-
-                for band_group in VCCBandGroup:
-                    config = self._pre_channelizer_power_meter_configs[band_group]
-                    self.log_debug(f"Configuring {band_group.value} power meter with {config}", transaction_id)
-                    result = self.wideband_power_meters[band_group].configure(
-                        WidebandPowerMeterConfig(
-                            transaction_id=transaction_id,
-                            averaging_time=config.averaging,
-                            flagging=config.flagging,
-                        )
+            # Wideband Power Meter Configuration
+            self.log_debug("Wideband Power Meters Configuring..", transaction_id)
+            for band_group, config in (
+                (VCCBandGroup.B123, configuration.b123_power_meter),
+                (VCCBandGroup.B45A, configuration.b45_1_power_meter),
+                (VCCBandGroup.B5B, configuration.b45_2_power_meter),
+            ):
+                self.log_debug(f"Configuring {band_group.value} power meter with {config}", transaction_id)
+                self._power_meter_measurement_intervals[band_group] = config.averaging
+                self._power_meter_measurement_accums[band_group] = VCCXYPowerAccumulator()  # all 0
+                result = self.wideband_power_meters[band_group].configure(
+                    WidebandPowerMeterConfig(
+                        transaction_id=transaction_id,
+                        averaging_time=1,
+                        flagging=config.flagging,
+                        sample_rate=self._sample_rate,
                     )
-                    if result == 1:
-                        self.log_error(f"Configuration of {band_group.value} Wideband Power Meter failed.", transaction_id)
-                        self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
-                        self._reset_data()
-                        raise RuntimeError(f"Configuration of {band_group.value} Wideband Power Meter failed.")
+                )
+                if result == 1:
+                    self.log_error(f"Configuration of {band_group.value} Wideband Power Meter failed.", transaction_id)
+                    self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
+                    self._reset_data()
+                    raise RuntimeError(f"Configuration of {band_group.value} Wideband Power Meter failed.")
 
-                # Post-channelizer WPM Configuration
-                self.log_debug("Post-channelizer Wideband Power Meters Configuring..", transaction_id)
-                self._fs_lanes = configuration.fs_lanes
+            # FS Power Meter Configuration
+            self.log_debug("FS Power Meters Configuring..", transaction_id)
+            self._fs_lanes = configuration.fs_lanes
 
-                # Verify vlan_alias is within the provided keys and result is in range
-                for config in self._fs_lanes:
-                    if config.vlan_alias in self.vlan_lookup:
-                        if not (2 <= self.vlan_lookup[config.vlan_alias] <= 1001 or 1006 <= self.vlan_lookup[config.vlan_alias] <= 4094):
-                            raise ValueError(f"VLAN ID {self.vlan_lookup[config.vlan_alias]} for alias {config.vlan_alias} is not within range")
-                    else:
-                        raise KeyError(f"Could not find the requested vlan_alias ({config.vlan_alias}) in the VLAN mapping provided")
+            # Verify vlan_alias is within the provided keys and result is in range
+            for config in self._fs_lanes:
+                if config.vlan_alias in self.vlan_lookup:
+                    if not (2 <= self.vlan_lookup[config.vlan_alias] <= 1001 or 1006 <= self.vlan_lookup[config.vlan_alias] <= 4094):
+                        raise ValueError(f"VLAN ID {self.vlan_lookup[config.vlan_alias]} for alias {config.vlan_alias} is not within range")
+                else:
+                    raise KeyError(f"Could not find the requested vlan_alias ({config.vlan_alias}) in the VLAN mapping provided")
 
-                for config in self._fs_lanes:
-                    fs_id = int(config.fs_id)
-                    self.log_debug(f"Configuring FS {fs_id} power meter with {config}", transaction_id)
-                    result = self.wideband_power_meters[fs_id].configure(
-                        WidebandPowerMeterConfig(
-                            transaction_id=transaction_id,
-                            averaging_time=config.power_meter.averaging,
-                            flagging=config.power_meter.flagging,
-                        )
+            for config in self._fs_lanes:
+                fs_id = int(config.fs_id)
+                self.log_debug(f"Configuring FS {fs_id} power meter with {config}", transaction_id)
+                self._power_meter_measurement_intervals[fs_id] = config.power_meter.averaging
+                self._power_meter_measurement_accums[fs_id] = VCCXYPowerAccumulator()
+                result = self.wideband_power_meters[fs_id].configure(
+                    WidebandPowerMeterConfig(
+                        transaction_id=transaction_id,
+                        averaging_time=1,
+                        flagging=config.power_meter.flagging,
+                        sample_rate=self._sample_rate,
                     )
-                    if result == 1:
-                        self.log_error(f"Configuration of FS {fs_id} Wideband Power Meter failed.", transaction_id)
-                        self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
-                        self._reset_data()
-                        raise RuntimeError(f"Configuration of FS {fs_id} Wideband Power Meter failed.")
+                )
+                if result == 1:
+                    self.log_error(f"Configuration of FS {fs_id} Wideband Power Meter failed.", transaction_id)
+                    self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
+                    self._reset_data()
+                    raise RuntimeError(f"Configuration of FS {fs_id} Wideband Power Meter failed.")
 
-                # VCC Stream Merge Configuration
-                self.log_debug("VCC Stream Merge Configuring..", transaction_id)
-                for i in range(1, 3):
-                    result = self.vcc_stream_merges[i].configure(
-                        VCCStreamMergeConfigureArgin(
-                            transaction_id=transaction_id,
-                            fs_lane_configs=[
-                                VCCStreamMergeConfig(
-                                    mac_destination=0,  # TODO?
-                                    vid=self.vlan_lookup[lane.vlan_alias],
-                                    vcc_id=self._vcc_id,
-                                    fs_id=lane.fs_id,
-                                    fs_index=fs_index,
-                                )
-                                for fs_index, lane in enumerate(self._fs_lanes[13 * (i - 1) : 13 * i])
-                            ],
-                        )
-                    )  # fmt: skip
-                    if result == 1:
-                        self.log_error("Configuration of VCC Stream Merge failed.", transaction_id)
-                        self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
-                        self._reset_data()
-                        raise RuntimeError("Configuration of VCC Stream Merge failed.")
+            self._power_meter_poll_reset = lcm(*self._power_meter_measurement_intervals.values())
 
-            # Enables downstream processing
+            # VCC Stream Merge Configuration
+            self.log_debug("VCC Stream Merge Configuring..", transaction_id)
+            for i in range(1, 3):
+                result = self.vcc_stream_merges[i].configure(
+                    VCCStreamMergeConfigureArgin(
+                        transaction_id=transaction_id,
+                        fs_lane_configs=[
+                            VCCStreamMergeConfig(
+                                mac_destination=0,  # TODO?
+                                vid=self.vlan_lookup[lane.vlan_alias],
+                                vcc_id=self._vcc_id,
+                                fs_id=lane.fs_id,
+                                fs_index=fs_index,
+                            )
+                            for fs_index, lane in enumerate(self._fs_lanes[13 * (i - 1) : 13 * i])
+                        ],
+                    )
+                )  # fmt: skip
+                if result == 1:
+                    self.log_error("Configuration of VCC Stream Merge failed.", transaction_id)
+                    self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
+                    self._reset_data()
+                    raise RuntimeError("Configuration of VCC Stream Merge failed.")
+
             self.wideband_input_buffer.start().await_result()
+            self._start_power_meter_polling()
 
             self.set_configuration_state_if_transition_is_allowed(FhsState.CONFIGURED)
             self.log_info(f"Sucessfully completed ConfigureScan for Config ID: {self._config_id}", transaction_id)
@@ -666,6 +717,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             self.transaction_ids_per_command[CommandType.GOTOIDLE] = transaction_id
             self.log_info("Received Command GoToIdle", transaction_id)
 
+            self._stop_power_meter_polling()
             self._deconfigure_ip_blocks(self.subarray_id, transaction_id)
             self._reset_data()  # configurationState is set to NOT_CONFIGURED here
 
@@ -739,166 +791,6 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 textwrap.shorten(f"An unexpected exception occurred during UpdateSubarrayMembership: {exc}", width=400),
             )
 
-    def _auto_set_filter_gains(
-        self,
-        argin: str,
-        task_callback: Callable,
-        task_abort_event: Event,
-    ) -> None:
-        """Calculate and apply optimal gain multipliers for VCC coarse channels.
-        This is the implementation for the AutoSetFilterGains command.
-
-        Args:
-            argin (:obj:`str`): JSON String following the auto set filter gains command schema
-                Requested RFI headroom, in decibels (dB).
-                Must be a list containing either a single value to apply to all frequency slices,
-                or a value per frequency slice to be applied separately.
-            task_callback (:obj:`Callable | None`, optional): A callback to run when the task status changes. Default is None.
-            task_abort_event (:obj:`Event | None`, optional): An event representing whether or not the task has aborted.
-                Default is None.
-        """
-        try:
-            headrooms = [3.0]
-            transaction_id = None
-
-            if argin:
-                auto_set_filter_gains_argin = VCCAllBandsAutoSetFilterGainsArgin.from_validated_json(argin)
-                transaction_id = auto_set_filter_gains_argin.transaction_id
-                self.transaction_ids_per_command[CommandType.AUTOSETFILTERGAINS] = transaction_id
-                if auto_set_filter_gains_argin.headrooms is not None:
-                    headrooms = auto_set_filter_gains_argin.headrooms
-
-            self.log_info("Received Command AutoSetFilterGains", transaction_id)
-
-            if (num_headrooms := len(headrooms)) not in [1, self._num_fs]:
-                self._set_task_callback(
-                    task_callback,
-                    TaskStatus.COMPLETED,
-                    ResultCode.REJECTED,
-                    f"Cannot auto-set gains as the input headroom {headrooms} is invalid.",
-                )
-                self.long_running_command_result_buffer.insert(
-                    command_type=CommandType.AUTOSETFILTERGAINS, result_code=ResultCode.REJECTED, transaction_id=transaction_id
-                )
-                return
-
-            new_gains = copy.copy(self.vcc_gains)
-
-            # Read all power meters
-            for i in range(self._num_fs):
-                # Read power
-                try:
-                    status = self.wideband_power_meters[i + 1].status()
-                except Exception:
-                    msg = f"Failed to auto-set gains: Failed to retrieve status from the FS {i + 1} power meter."
-                    self.log_exception(msg, transaction_id)
-                    self._set_task_callback(task_callback, TaskStatus.COMPLETED, ResultCode.FAILED, msg)
-                    self.long_running_command_result_buffer.insert(
-                        command_type=CommandType.AUTOSETFILTERGAINS, result_code=ResultCode.FAILED, transaction_id=transaction_id
-                    )
-                    return
-                measured_power_pol_x = status.avg_power_pol_x
-                measured_power_pol_y = status.avg_power_pol_y
-
-                for power, pol in (measured_power_pol_x, "X"), (measured_power_pol_y, "Y"):
-                    if not isinstance(power, (int, float)) or isinstance(power, bool) or isnan(power) or power <= 0 or power > 1:
-                        self._set_task_callback(
-                            task_callback,
-                            TaskStatus.COMPLETED,
-                            ResultCode.FAILED,
-                            (f"Failed to auto-set gains: The FS {i + 1} power meter failed to provide a valid power measurement for polarization {pol}."),
-                        )
-                        self.long_running_command_result_buffer.insert(
-                            command_type=CommandType.AUTOSETFILTERGAINS, result_code=ResultCode.FAILED, transaction_id=transaction_id
-                        )
-                        return
-
-                headroom = headrooms[i % num_headrooms]
-
-                # Convert to multiplier
-                new_gains[i] = float(calculate_gain_multiplier(0.0, measured_power_pol_x, headroom))
-                new_gains[i + self._num_fs] = float(calculate_gain_multiplier(0.0, measured_power_pol_y, headroom))
-
-            # Reconfigure VCCs
-            if self.frequency_band in {FrequencyBandEnum._1, FrequencyBandEnum._2}:
-                result = self.b123_vcc.configure(
-                    B123VccOsppfbChannelizerConfigureArgin(
-                        transaction_id=transaction_id,
-                        sample_rate=self._sample_rate,
-                        gains=new_gains,
-                    )
-                )
-
-                if result == 1:
-                    self.log_error("Failed to reconfigure VCC123 Channelizer with new gain values.", transaction_id)
-                    self.b123_vcc.configure(
-                        B123VccOsppfbChannelizerConfigureArgin(
-                            transaction_id=transaction_id,
-                            sample_rate=self._sample_rate,
-                            gains=self.vcc_gains,
-                        )
-                    )
-                    self._set_task_callback(
-                        task_callback,
-                        TaskStatus.COMPLETED,
-                        ResultCode.FAILED,
-                        "Failed to auto-set gains: failed to reconfigure VCC123 Channelizer with new gain values.",
-                    )
-                    self.long_running_command_result_buffer.insert(
-                        command_type=CommandType.AUTOSETFILTERGAINS, result_code=ResultCode.FAILED, transaction_id=transaction_id
-                    )
-                    return
-
-            else:
-                # TODO: Implement routing to the 5 Channelizer once outlined
-                self.long_running_command_result_buffer.insert(
-                    command_type=CommandType.AUTOSETFILTERGAINS, result_code=ResultCode.FAILED, transaction_id=transaction_id
-                )
-                self._set_task_callback(
-                    task_callback,
-                    TaskStatus.COMPLETED,
-                    ResultCode.FAILED,
-                    "Failed to auto-set gains: currently selected frequency band is not supported.",
-                )
-                return
-            # Update vccGains and publish change
-            self.vcc_gains = new_gains
-            self.last_requested_headrooms = headrooms
-
-            self.log_info(f"Successfully set Autofilter gains with headrooms {headrooms}", transaction_id)
-
-            self.long_running_command_result_buffer.insert(
-                command_type=CommandType.AUTOSETFILTERGAINS, result_code=ResultCode.OK, transaction_id=transaction_id
-            )
-            self._set_task_callback(
-                task_callback,
-                TaskStatus.COMPLETED,
-                ResultCode.OK,
-                "AutoSetFilterGains completed OK",
-            )
-        except FhsValidationError as exc:
-            transaction_id = exc.data.get("transaction_id", None) or self.transaction_ids_per_command.get(CommandType.AUTOSETFILTERGAINS, None)
-            self.log_exception("JSON validation failed for AutoSetFilterGains", transaction_id)
-            self.long_running_command_result_buffer.insert(
-                command_type=CommandType.AUTOSETFILTERGAINS, result_code=ResultCode.REJECTED, transaction_id=transaction_id
-            )
-            self._set_task_callback(task_callback, TaskStatus.COMPLETED, ResultCode.REJECTED, "Arg provided does not match schema for AutoSetFilterGains")
-        except Exception as exc:
-            transaction_id = self.transaction_ids_per_command.get(CommandType.AUTOSETFILTERGAINS, None)
-            self.log_exception("An unexpected exception occurred during AutoSetFilterGains.", transaction_id)
-            self.long_running_command_result_buffer.insert(
-                command_type=CommandType.AUTOSETFILTERGAINS, result_code=ResultCode.FAILED, transaction_id=transaction_id
-            )
-            self._set_task_callback(
-                task_callback,
-                TaskStatus.COMPLETED,
-                ResultCode.FAILED,
-                textwrap.shorten(f"An unexpected exception occurred during AutoSetFilterGains: {exc}", width=400),
-            )
-        finally:
-            # Reset the ID so it's not used in a different Command call
-            self.transaction_ids_per_command[CommandType.AUTOSETFILTERGAINS] = None
-
     def _configure_vcc_bite(
         self,
         argin: str,
@@ -908,6 +800,10 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         """ConfigureVCCBite command implementation for VCC All bands controller,
         to handle task management as well as error handling.
         """
+        task_callback(status=TaskStatus.IN_PROGRESS)
+        if self.task_abort_event_is_set("ConfigureScan", task_callback, task_abort_event):
+            return
+
         try:
             configure_vcc_bite_argin = VCCAllBandsConfigureVCCBiteArgin.from_validated_json(
                 argin,
@@ -920,6 +816,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
             self.vcc_bite_manager.configure(config=configure_vcc_bite_argin)
             self.vcc_source_select = VCCSourceSelect.VCC_BITE
+            self.vcc_bite_manager.start()
 
             self.long_running_command_result_buffer.insert(command_type=CommandType.CONFIGUREVCCBITE, result_code=ResultCode.OK, transaction_id=transaction_id)
             self._set_task_callback(
@@ -960,6 +857,10 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         """DeconfigureVCCBite command implementation for VCC All bands controller,
         to handle task management as well as error handling.
         """
+        task_callback(status=TaskStatus.IN_PROGRESS)
+        if self.task_abort_event_is_set("ConfigureScan", task_callback, task_abort_event):
+            return
+
         try:
             deconfigure_vcc_bite_argin = VCCAllBandsDeconfigureVCCBiteArgin.from_validated_json(argin)
             transaction_id = deconfigure_vcc_bite_argin.transaction_id
@@ -1054,7 +955,120 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 self.log_error(f"Deconfiguration of VCC Stream Merge {i} failed.", transaction_id)
                 raise RuntimeError(f"Deconfiguration of VCC Stream Merge {i} failed.")
 
-        self.log_info("Sucessfully deconfigured all IP blocks", transaction_id)
+        self.log_info("Successfully deconfigured all IP Blocks", transaction_id)
+
+    def _create_power_meter_polling_thread(self) -> None:
+        """Create the polling thread which retrieves power measurements from the various power meters."""
+        self._power_meter_poll_count = 0
+        self._power_meter_polling_thread = PollingThread(
+            poll_interval=1.0,
+            poll_body=self._power_meter_poll_body,
+            poll_exc_body=self._power_meter_poll_exc_body,
+            name="VCCPowerMeterPollingThread",
+        )
+
+    def _recreate_power_meter_polling_thread(self) -> None:
+        """Recreate the polling thread which retrieves power measurements from the various power meters."""
+        if self._power_meter_polling_thread.is_alive():
+            self._power_meter_polling_thread.stop()
+        self._create_power_meter_polling_thread()
+
+    def _start_power_meter_polling(self) -> None:
+        """Start the polling thread which retrieves power measurements from the various power meters."""
+        self.logger.info("Starting power meter polling...")
+        self._power_meter_polling_thread.start()
+
+    def _stop_power_meter_polling(self) -> None:
+        """Stop the polling thread which retrieves power measurements from the various power meters."""
+        if self._power_meter_polling_thread.is_alive():
+            self.logger.info("Stopping power meter polling...")
+            self._power_meter_polling_thread.stop()
+        self._recreate_power_meter_polling_thread()
+
+    def _power_meter_poll_body(self) -> bool | None:
+        """Retrieve power measurements from the various power meters."""
+        if self.configuration_state is not FhsState.CONFIGURED:
+            return
+
+        power_measurements_response: VCCPowerMeasurementResponse | None = None
+        if self.emulation_mode:
+            power_measurements_response = self._read_emulated_power()
+        else:
+            power_measurements_response = self.ctrl_grpc_client.read_power(self.frequency_band)
+        if power_measurements_response is None:
+            self.log_error("Failed to retrieve power measurements: response was None.")
+            return
+
+        # increment counter BEFORE using it so that the averaging is not triggered on the very first measurement (except PMs with itvl=1)
+        self._power_meter_poll_count = (self._power_meter_poll_count + 1) % self._power_meter_poll_reset
+
+        if self.frequency_band <= 3:
+            self._accumulate_power(VCCBandGroup.B123, power_measurements_response.b123)
+        if self.frequency_band >= 4:
+            self._accumulate_power(VCCBandGroup.B45A, power_measurements_response.b45a)
+        if self.frequency_band >= 5:
+            self._accumulate_power(VCCBandGroup.B5B, power_measurements_response.b5b)
+        for fs_id in self._fs_id_range:
+            self._accumulate_power(fs_id, power_measurements_response.fs[fs_id])
+
+    def _power_meter_poll_exc_body(self, exception: Exception) -> None:
+        """Log an error if an exception occurs during power meter polling."""
+        self.log_exception("An unexpected exception occurred during power meter polling.")
+
+    def _accumulate_power(self, power_meter_id: VCCBandGroup | int, power_measurements: VCCXYPowerMeasurements):
+        """Accumulate power measurements for a single power meter."""
+        itvl = self._power_meter_measurement_intervals[power_meter_id]
+        accumulator = self._power_meter_measurement_accums[power_meter_id]
+        accumulator.accumulate_from_measurements(power_measurements)
+
+        if not self._power_meter_poll_count % itvl:
+            xy_avg_power_db = accumulator.average_and_reset(convert_to_db=True)
+            if not isinstance(power_meter_id, VCCBandGroup):
+                gain_idx = power_meter_id - 1
+                if self.frequency_band <= 2:
+                    gain_idx -= 8
+                xy_avg_power_db.apply_gain(self.fs_gains[0][gain_idx], self.fs_gains[1][gain_idx])
+            self.current_power[power_meter_id] = xy_avg_power_db
+
+    def _read_emulated_power(self) -> VCCPowerMeasurementResponse:
+        """Read power measurements from all power meter emulators.
+
+        Note that while this should technically also work when using FW,
+        the gRPC controller has a built-in `read_power()` method which does the same thing
+        and should be used instead to minimize the number of required gRPC calls.
+
+        This method also currently does NOT ensure that the timestamps of every power measurement match;
+        it simply uses the maximum retrieved timestamp across all measurements.
+        """
+        resp_dict: dict[str, Any] = {"fs": {}}
+        ts = -1
+        for id, power_meter in self.wideband_power_meters.items():
+            pm_status = power_meter.status()
+            ts = max(ts, pm_status.timestamp)
+            xy_power_measurements = VCCXYPowerMeasurements(
+                x=VCCPowerMeasurement(
+                    total=pm_status.avg_power_pol_x,
+                    nd_on=pm_status.nd_on_power_pol_x,
+                    nd_off=pm_status.nd_off_power_pol_x,
+                ),
+                y=VCCPowerMeasurement(
+                    total=pm_status.avg_power_pol_y,
+                    nd_on=pm_status.nd_on_power_pol_y,
+                    nd_off=pm_status.nd_off_power_pol_y,
+                ),
+                weight=pm_status.measured_sample_fraction,
+            )
+            match id:
+                case VCCBandGroup.B123:
+                    resp_dict["b123"] = xy_power_measurements
+                case VCCBandGroup.B45A:
+                    resp_dict["b45a"] = xy_power_measurements
+                case VCCBandGroup.B5B:
+                    resp_dict["b5b"] = xy_power_measurements
+                case _:
+                    resp_dict["fs"][id] = xy_power_measurements
+        resp_dict["timestamp"] = ts
+        return VCCPowerMeasurementResponse.from_dict(resp_dict)
 
     def _parse_vlan_mapping(self, vlan_file_loc):
         """

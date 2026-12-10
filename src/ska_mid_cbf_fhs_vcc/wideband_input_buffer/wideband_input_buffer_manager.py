@@ -7,7 +7,6 @@ from ska_mid_cbf_fhs_common import (
     EmulatorApi,
     FhsDataclass,
     UInt8,
-    UInt16,
     UInt32,
     UInt64,
     convert_dish_id_uint16_to_str,
@@ -21,13 +20,14 @@ from ska_mid_cbf_fhs_vcc.wideband_input_buffer.constants import (
     BER_MEASUREMENT_PERIOD,
     BITS_PER_SAMPLE_BAND45,
     BITS_PER_SAMPLE_BAND123,
+    STOP_TIMEOUT_SEC,
 )
 from ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_simulator import WidebandInputBufferSimulator
 
 
 class WidebandInputBufferConfig(FhsDataclass):
     expected_sample_rate: UInt64
-    noise_diode_transition_holdoff_count: int
+    noise_diode_transition_holdoff_seconds: float = 0.0  # TODO: remove default once emulator status updated
     expected_dish_band: UInt8
     transaction_id: str | None = None
 
@@ -36,30 +36,33 @@ class WidebandInputBufferConfig(FhsDataclass):
 # status class that will be populated by the APIs and returned to provide the status of the Wideband Input Buffer
 ##
 class WidebandInputBufferStatus(FhsDataclass):
-    buffer_overflow: bool
-    loss_of_signal: UInt32
-    error: bool
+    receive_enable: bool = False  # TODO: remove default once emulator status updated
     packet_error: bool
-    packet_error_count: UInt32
     packet_drop: bool
-    packet_drop_count: UInt32
-    loss_of_signal_seconds: UInt32
-    meta_band_id: UInt8
-    meta_dish_id: UInt16
-    rx_sample_rate: UInt32
-    rx_packet_rate: UInt32
-    meta_transport_sample_rate: UInt32
     link_failure: bool
-    expected_sample_rate: UInt32
+    buffer_overflow: bool
+    error: bool
+    firmware_band: UInt32 = 0  # TODO: remove default once emulator status updated
+    stream_rate: UInt32 = 0  # TODO: remove default once emulator status updated
+    packet_rate: UInt32 = 0  # TODO: remove default once emulator status updated
+    noise_diode_transition_holdoff_count: UInt32 = 0  # TODO: remove default once emulator status updated
+    packet_error_count: UInt32
+    packet_drop_count: UInt32
+    loss_of_signal: UInt32 = 0  # TODO: completely remove once emulator status updated
+    loss_of_signal_seconds: UInt32
+    meta_ethertype: UInt32 = 0  # TODO: remove default once emulator status updated
+    meta_dish_id: UInt32
+    meta_band_id: UInt32
+    meta_utc_time_code: UInt32 = 0  # TODO: remove default once emulator status updated
+    meta_transport_sample_rate: UInt64
+    meta_hardware_source_id: UInt64 = 0  # TODO: remove default once emulator status updated
+    rx_packet_rate: UInt32
+    rx_sample_rate: UInt32
+    expected_sample_rate: UInt32 = 0  # TODO: completely remove once emulator status updated
 
 
 class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBufferConfig, WidebandInputBufferStatus]):
     """Wideband Input Buffer IP block manager."""
-
-    @property
-    def config_dataclass(self) -> type[WidebandInputBufferConfig]:
-        """:obj:`type[WidebandInputBufferConfig]`: The configuration dataclass for the Wideband Input Buffer."""
-        return WidebandInputBufferConfig
 
     @property
     def status_dataclass(self) -> type[WidebandInputBufferStatus]:
@@ -75,7 +78,7 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         self.expected_sample_rate: int | None = None
         self.expected_dish_id: str | None = None
         self.bit_error_rate = 0
-        self.bit_error_rate_health_info = ComponentStatus(HealthState.UNKNOWN, "BER data has not yet been received from the IP block.")
+        self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.UNKNOWN, message="BER data has not yet been received from the IP block.")
         self.poll_counter = 0
 
     def configure(self, config: WidebandInputBufferConfig) -> int:
@@ -97,13 +100,13 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
     @non_blocking
     def stop(self) -> int:
         ret = super().stop()
-        timeout = time.time() + 15.0
         if ret != 0:
             return ret
+        timeout = time.time() + STOP_TIMEOUT_SEC
         if self._emulation_mode and isinstance(self._api, EmulatorApi):
             while self._api.state() != "READY":
                 if time.time() > timeout:
-                    self.logger.error("WIB stop failure: Emulator was not in READY state within 15 seconds.")
+                    self.logger.error(f"WIB stop failure: Emulator was not in READY state within {STOP_TIMEOUT_SEC} seconds.")
                     return 1
                 time.sleep(1)
         return ret
@@ -120,14 +123,14 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
 
             if self.bit_error_rate >= BER_FAILED_THRESHOLD:
                 message = f"Bit Error Rate exceeded FAILED threshold: {self.bit_error_rate} > {BER_FAILED_THRESHOLD}"
-                self.bit_error_rate_health_info = ComponentStatus(HealthState.FAILED, message)
+                self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.FAILED, message=message)
                 self.logger.debug(message)
             elif self.bit_error_rate >= BER_DEGRADED_THRESHOLD:
                 message = f"Bit Error Rate exceeded DEGRADED threshold: {self.bit_error_rate} > {BER_DEGRADED_THRESHOLD}"
-                self.bit_error_rate_health_info = ComponentStatus(HealthState.DEGRADED, message)
+                self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.DEGRADED, message=message)
                 self.logger.debug(message)
             else:
-                self.bit_error_rate_health_info = ComponentStatus(HealthState.OK)
+                self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.OK)
 
         self.poll_counter = (self.poll_counter + 1) % BER_MEASUREMENT_PERIOD
 
@@ -191,15 +194,12 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         self,
         expected_value: Any,
         actual_value: Any,
-        success_msg: str = "",
         failure_msg: str = "",
         health_on_success: HealthState = HealthState.OK,
         health_on_failure: HealthState = HealthState.FAILED,
     ) -> ComponentStatus:
         if expected_value == actual_value:
-            if success_msg:
-                self.logger.info(success_msg)
-            return ComponentStatus(health_on_success)
+            return ComponentStatus(health_state=health_on_success)
         if failure_msg:
             self.logger.error(failure_msg)
-        return ComponentStatus(health_on_failure, failure_msg)
+        return ComponentStatus(health_state=health_on_failure, message=failure_msg)

@@ -5,23 +5,18 @@ from ska_mid_cbf_fhs_vcc.wideband_frequency_shifter.wideband_frequency_shifter_s
 
 class WidebandFrequencyShifterConfig(FhsDataclass):
     transaction_id: str | None = None
-    shift_frequency: float = 0.0
+    shift_frequency: int = 0
 
 
 ##
 # status class that will be populated by the APIs and returned to provide the status of Wideband frequency shifter
 ##
 class WidebandFrequencyShifterStatus(FhsDataclass):
-    shift_frequency: float
+    shift_frequency: int | float
 
 
 class WidebandFrequencyShifterManager(BaseIPBlockManager[WidebandFrequencyShifterConfig, WidebandFrequencyShifterStatus]):
     """Wideband Frequency Shifter IP block manager."""
-
-    @property
-    def config_dataclass(self) -> type[WidebandFrequencyShifterConfig]:
-        """:obj:`type[WidebandFrequencyShifterConfig]`: The configuration dataclass for the Wideband Frequency Shifter."""
-        return WidebandFrequencyShifterConfig
 
     @property
     def status_dataclass(self) -> type[WidebandFrequencyShifterStatus]:
