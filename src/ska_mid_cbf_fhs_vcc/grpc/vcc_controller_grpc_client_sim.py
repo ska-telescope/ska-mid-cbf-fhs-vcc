@@ -26,7 +26,7 @@ class VccControllerGRPCClientSim(VccControllerGRPCClientProtocol):
                 self.logger.error("Failed to read power measurements: Bands 3 and 4 not supported.")
                 return None
             case 5 | 6:
-                valid_bands = {VCCBandGroup.B123, VCCBandGroup.B45A, VCCBandGroup.B5B}
+                valid_bands = {VCCBandGroup.B45A, VCCBandGroup.B5B}
                 valid_fs = range(1, 27)
             case _:
                 self.logger.error(f"Failed to read power measurements: Unrecognized band: {band}.")
