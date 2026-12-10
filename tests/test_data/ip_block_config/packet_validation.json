@@ -1,0 +1,12 @@
+{
+  "drop_dst_mac": true,
+  "drop_src_mac": true,
+  "drop_ethertype": true,
+  "drop_antenna_id": true,
+  "clr_cnt": true,
+  "exp_dst_mac": 0,
+  "exp_src_mac": 0,
+  "exp_ethertype": 0,
+  "exp_antenna_id": 0,
+  "transaction_id": "TEST_VCC_STREAM_MERGE"
+}

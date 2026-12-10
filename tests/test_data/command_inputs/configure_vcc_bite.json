@@ -1,6 +1,7 @@
 {
+    "transaction_id": "TEST-VCC-ALL-BANDS-CONFIGURE-VCC-BITE",
     "receiver": {
-        "dish_id": "SKA123",
+        "dish_id": "MKT001",
         "dish_sample_rate": 3960000000,
         "noise_diode": {
             "dwell_time_us": 5,
@@ -12,12 +13,12 @@
         "noise_info": {
             "pol_x": {
                 "seed": 1001,
-                "noise_std": 32767,
+                "noise_std": 0.13,
                 "noise_mean": 0
             },
             "pol_y": {
                 "seed": 1001,
-                "noise_std": 32767,
+                "noise_std": 0.13,
                 "noise_mean": 0
             }
         },

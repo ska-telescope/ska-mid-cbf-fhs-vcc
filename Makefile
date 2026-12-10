@@ -103,12 +103,12 @@ PYTHON_RUNNER = uv run python3 -m
 UV_PYTHON_RUNNER = uv run python3 -m
 LOCAL_PYTHON_RUNNER = uv run python3 -m
 
-PYTHON_LINT_TARGET = ./src/
+PYTHON_LINT_TARGET = ./src/ ./tests/unit/
 K8S_VARS_AFTER_PYTEST = -s
 
 PYTHON_TEST_FILE = ./tests/unit/
 PYTEST_MAX_WORKERS = 8
-PYTHON_VARS_AFTER_PYTEST = -n auto --maxprocesses=$(PYTEST_MAX_WORKERS) --dist worksteal
+PYTHON_VARS_AFTER_PYTEST = -n auto --maxprocesses=$(PYTEST_MAX_WORKERS) --dist loadgroup
 
 #
 # include makefile to pick up the standard Make targets, e.g., 'make build'

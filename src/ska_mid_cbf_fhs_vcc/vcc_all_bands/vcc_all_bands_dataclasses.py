@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from pydantic import Field
 from ska_mid_cbf_fhs_common import FhsControllerBaseConfig, FhsDataclass
 
@@ -5,7 +7,7 @@ from ska_mid_cbf_fhs_common import FhsControllerBaseConfig, FhsDataclass
 class VCCAllBandsConfigureScanPowerMeterConfig(FhsDataclass):
     """Dataclass representing a power meter configuration as part of the VCC All Bands ConfigureScan input parameter."""
 
-    averaging: float
+    averaging: Annotated[int, Field(ge=1)]
     flagging: int
 
 
@@ -50,19 +52,12 @@ class VCCAllBandsGoToIdleArgin(FhsDataclass):
     transaction_id: str | None = None
 
 
-class VCCAllBandsAutoSetFilterGainsArgin(FhsDataclass):
-    """Dataclass representing the VCC All Bands AutoSetFilterGains input parameter."""
-
-    headrooms: list[float] | None = Field(default_factory=lambda: [3.0])
-    transaction_id: str | None = None
-
-
 class VCCAllBandsConfigureVCCBiteNoiseInfoPolarityConfig(FhsDataclass):
     """Dataclass representing Polarity config for Noise Info field in VCC Bite Config"""
 
     seed: int
-    noise_std: int
-    noise_mean: int
+    noise_std: float
+    noise_mean: float
 
 
 class VCCAllBandsConfigureVCCBiteNoiseInfoConfig(FhsDataclass):

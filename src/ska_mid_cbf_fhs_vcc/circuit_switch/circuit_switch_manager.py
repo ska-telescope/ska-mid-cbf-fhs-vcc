@@ -25,11 +25,6 @@ class CircuitSwitchManager(BaseIPBlockManager[CircuitSwitchConfig, CircuitSwitch
     """Circuit Switch IP block manager."""
 
     @property
-    def config_dataclass(self) -> type[CircuitSwitchConfig]:
-        """:obj:`type[CircuitSwitchConfig]`: The configuration dataclass for the Circuit Switch."""
-        return CircuitSwitchConfig
-
-    @property
     def status_dataclass(self) -> type[CircuitSwitchStatus]:
         """:obj:`type[CircuitSwitchStatus]`: The status dataclass for the Circuit Switch."""
         return CircuitSwitchStatus

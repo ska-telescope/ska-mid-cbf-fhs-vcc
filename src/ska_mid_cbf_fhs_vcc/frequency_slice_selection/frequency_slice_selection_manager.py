@@ -22,11 +22,6 @@ class FrequencySliceSelectionManager(BaseIPBlockManager[FrequencySliceSelectionC
     """Frequency Slice Selection IP block manager."""
 
     @property
-    def config_dataclass(self) -> type[FrequencySliceSelectionConfig]:
-        """:obj:`type[FrequencySliceSelectionConfig]`: The configuration dataclass for the Frequency Slice Selection block."""
-        return FrequencySliceSelectionConfig
-
-    @property
     def status_dataclass(self) -> type[FrequencySliceSelectionStatus]:
         """:obj:`type[FrequencySliceSelectionStatus]`: The status dataclass for the Frequency Slice Selection block."""
         return FrequencySliceSelectionStatus

@@ -1,10 +1,14 @@
 [run]
 omit =
+    # TODO: remove if we ever use this
+    */circuit_switch/*
 patch =
     subprocess
     fork
     _exit
 
 [report]
-exclude_lines =
+exclude_also =
     if TYPE_CHECKING:
+    if __name__ == "__main__":
+    def main\(.*:

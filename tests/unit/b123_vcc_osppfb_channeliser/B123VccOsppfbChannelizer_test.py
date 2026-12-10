@@ -1,10 +1,15 @@
+from unittest import mock
+
 import pytest
 
-from ska_mid_cbf_fhs_vcc.b123_vcc_osppfb_channelizer.b123_vcc_osppfb_channelizer_manager import B123VccOsppfbChannelizerConfigureArgin, B123VccOsppfbChannelizerManager
+from ska_mid_cbf_fhs_vcc.b123_vcc_osppfb_channelizer.b123_vcc_osppfb_channelizer_manager import (
+    B123VccOsppfbChannelizerConfigureArgin,
+    B123VccOsppfbChannelizerManager,
+)
+from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
 
 
 class TestB123VccOsppfbChannelizer:
-
     @pytest.fixture(scope="function")
     def b123_vcc(self):
         """Fixture to set up the B123 VCC."""
@@ -16,15 +21,26 @@ class TestB123VccOsppfbChannelizer:
             bitstream_version="n/a",
             firmware_ip_block_id="n/a",
             create_log_file=False,
+            firmware_api_class=VccDriverGRPCClient,
+            grpc_host="0.0.0.0",
+            grpc_port="50051",
         )
         yield manager
 
     def test_configure(self, b123_vcc: B123VccOsppfbChannelizerManager):
         """Test the configure method of the B123 VCC."""
-        with open("tests/test_data/device_config/b123_vcc_osppfb_channelizer.json", "r") as f:
+        with open("tests/test_data/ip_block_config/b123_vcc_osppfb_channelizer.json", "r") as f:
             config_json = f.read()
         result = b123_vcc.configure(B123VccOsppfbChannelizerConfigureArgin.from_validated_json(config_json))
         assert result == 0, f"Expected return code 0, got {result}"
+
+    def test_configure_failed(self, b123_vcc: B123VccOsppfbChannelizerManager):
+        """Test the configure method of the B123 VCC."""
+        with open("tests/test_data/ip_block_config/b123_vcc_osppfb_channelizer.json", "r") as f:
+            config_json = f.read()
+        with mock.patch("ska_mid_cbf_fhs_common.BaseIPBlockManager.configure", return_value=1):
+            result = b123_vcc.configure(B123VccOsppfbChannelizerConfigureArgin.from_validated_json(config_json))
+            assert result == 1, f"Expected return code 1, got {result}"
 
     def test_deconfigure(self, b123_vcc: B123VccOsppfbChannelizerManager):
         """Test the deconfigure method of the B123 VCC."""
