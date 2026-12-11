@@ -44,11 +44,12 @@ bar:
 
 midcbf:
   image:
+    registry: artefact.skao.int
     #registry: harbor.skao.int/production
     #registry: docker.io/library
-    registry: registry.gitlab.com/ska-telescope/ska-mid-cbf/monitor-control/ska-mid-cbf-fhs-vcc
+    #registry: registry.gitlab.com/ska-telescope/ska-mid-cbf/monitor-control/ska-mid-cbf-fhs-vcc
     image: ska-mid-cbf-fhs-vcc
-    tag: 0.8.1-dev.c0ac529a3
+    tag: 0.8.1
     pullPolicy: IfNotPresent
 
 resources:
@@ -112,7 +113,7 @@ properties:
   deviceId: "{{ .deviceId }}"
   deviceVersionNum: "0.0.1"
   deviceGitlabHash: "0"
-  simulationMode: "1"
+  simulationMode: "0"
   emulationMode: "{{ .unitEmulationMode }}"
   emulatorPort: "5001"
   emulatorStatusCacheUrl: "status-cache-service"
@@ -316,8 +317,8 @@ VCCUnits:
     switchIp: "127.0.0.1"
     instancesRange: [1, 6]
     fpgaCardId: "t1390"
-    toleration: "vcc-1"  # uncomment to deploy on sys1390 (or change to different server)
-    affinity: "vcc-1"  # uncomment to deploy on sys1390 (or change to different server)
+    # toleration: "vcc-1"  # uncomment to deploy on sys1390 (or change to different server)
+    # affinity: "vcc-1"  # uncomment to deploy on sys1390 (or change to different server)
 
 vccGrpcController:
   host: "192.168.8.35"
