@@ -35,8 +35,8 @@ class TestWidebandInputBuffer:
             grpc_port="50051",
         )
         yield manager
-        if manager.health_monitor.is_polling():
-            manager.health_monitor.stop_polling()
+        if manager.health_manager.is_polling():
+            manager.health_manager.stop_polling()
         del manager
 
     def test_configure(self, wideband_input_buffer: WidebandInputBufferManager):

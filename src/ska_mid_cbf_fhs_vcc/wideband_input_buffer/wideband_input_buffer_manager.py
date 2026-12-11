@@ -136,7 +136,7 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
 
         return self.bit_error_rate_health_info
 
-    def get_status_healthmonitor(self, status: WidebandInputBufferStatus) -> dict[str, ComponentStatus]:
+    def determine_component_statuses_from_ip_block_status(self, status: WidebandInputBufferStatus) -> dict[str, ComponentStatus]:
         status_healthstates = {}
 
         meta_dish_id_str = convert_dish_id_uint16_to_str(status.meta_dish_id)
