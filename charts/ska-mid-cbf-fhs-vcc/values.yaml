@@ -113,7 +113,7 @@ properties:
   deviceId: "{{ .deviceId }}"
   deviceVersionNum: "0.0.1"
   deviceGitlabHash: "0"
-  simulationMode: "0"
+  simulationMode: "1"
   emulationMode: "{{ .unitEmulationMode }}"
   emulatorPort: "5001"
   emulatorStatusCacheUrl: "status-cache-service"
@@ -127,7 +127,7 @@ properties:
   emulatorId: "fhs-vcc-emulator-{{.deviceId}}"
   emulatorIpBlockId: ""
   firmwareIpBlockId: ""
-  loggingLevel: "DEBUG"
+  loggingLevel: "INFO"
 
 # the devices in each stack. optionally override any property defined in `properties`. to add extra properties, provide a `properties` dict
 deviceCommand: "FhsVccStackDeviceServer"
