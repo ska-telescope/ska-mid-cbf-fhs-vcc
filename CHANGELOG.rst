@@ -5,6 +5,12 @@ Change Log
 All notable changes to this project will be documented in this file.
 This project adheres to `Semantic Versioning <http://semver.org/>`_.
 
+0.8.1
+*****
+* CIP-6814: Disable Ethernet health state monitoring when VCC BITE is in use.
+  Monitoring is turned off after ``ConfigureVccBite`` and turned back on after ``DeconfigureVccBite``.
+* Minor naming updates as required to support ska-mid-cbf-fhs-common version 0.10.0.
+
 0.8.0
 *****
 * CIP-6479: Updates for gRPC integration:
