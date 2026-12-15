@@ -9,7 +9,6 @@ from collections.abc import Generator, Iterable
 from typing import Any, Literal
 from unittest import mock
 
-import orjson
 import pytest
 import tango
 from assertpy import assert_that
@@ -921,7 +920,7 @@ class TestVCCAllBandsController:
             attr_health_info = DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")
             assert attr_health_info != ""
 
-            health_info_dict = orjson.loads(attr_health_info)
+            health_info_dict = json.loads(attr_health_info)
             assert health_info_dict[DEVICE_NAME]["health_state"] == "DEGRADED"
             assert health_info_dict[DEVICE_NAME]["timestamp"] != ""
             assert health_info_dict[DEVICE_NAME]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is DEGRADED"
@@ -964,7 +963,7 @@ class TestVCCAllBandsController:
             attr_health_info = DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")
             assert attr_health_info != ""
 
-            health_info_dict = orjson.loads(attr_health_info)
+            health_info_dict = json.loads(attr_health_info)
             assert health_info_dict[DEVICE_NAME]["health_state"] == "FAILED"
             assert health_info_dict[DEVICE_NAME]["timestamp"] != ""
             assert health_info_dict[DEVICE_NAME]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is FAILED"
@@ -1007,7 +1006,7 @@ class TestVCCAllBandsController:
             attr_health_info = DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")
             assert attr_health_info != ""
 
-            health_info_dict = orjson.loads(attr_health_info)
+            health_info_dict = json.loads(attr_health_info)
             assert health_info_dict[DEVICE_NAME]["health_state"] == "DEGRADED"
 
             wib_timestamp = health_info_dict[DEVICE_NAME]["WidebandInputBuffer"]["timestamp"]
@@ -1046,7 +1045,7 @@ class TestVCCAllBandsController:
             attr_health_info = DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")
             assert attr_health_info != ""
 
-            health_info_dict = orjson.loads(attr_health_info)
+            health_info_dict = json.loads(attr_health_info)
             assert health_info_dict[DEVICE_NAME]["health_state"] == "DEGRADED"
             assert health_info_dict[DEVICE_NAME]["WidebandInputBuffer"]["timestamp"] > wib_timestamp
             assert health_info_dict[DEVICE_NAME]["messages"]["WidebandInputBuffer"] == "WidebandInputBuffer IP block health state is DEGRADED"
@@ -1095,7 +1094,7 @@ class TestVCCAllBandsController:
             attr_health_info = DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")
             assert attr_health_info != ""
 
-            health_info_dict = orjson.loads(attr_health_info)
+            health_info_dict = json.loads(attr_health_info)
             assert health_info_dict[DEVICE_NAME]["health_state"] == "FAILED"
 
             wib_timestamp = health_info_dict[DEVICE_NAME]["WidebandInputBuffer"]["timestamp"]
@@ -1125,7 +1124,7 @@ class TestVCCAllBandsController:
             attr_health_info = DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")
             assert attr_health_info != ""
 
-            health_info_dict = orjson.loads(attr_health_info)
+            health_info_dict = json.loads(attr_health_info)
             assert health_info_dict[DEVICE_NAME]["health_state"] == "DEGRADED"
             assert health_info_dict[DEVICE_NAME]["WidebandInputBuffer"]["timestamp"] == wib_timestamp
 
@@ -1188,7 +1187,7 @@ class TestVCCAllBandsController:
             attr_health_info = DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")
             assert attr_health_info != ""
 
-            health_info_dict = orjson.loads(attr_health_info)
+            health_info_dict = json.loads(attr_health_info)
             assert "Ethernet200Gb" in health_info_dict[DEVICE_NAME]
 
             self.run_configure_vcc_bite(vcc_all_bands_device)
@@ -1217,7 +1216,7 @@ class TestVCCAllBandsController:
             attr_health_info = DeviceTestUtils.get_attribute_value(vcc_all_bands_device, "healthInfo")
             assert attr_health_info != ""
 
-            health_info_dict = orjson.loads(attr_health_info)
+            health_info_dict = json.loads(attr_health_info)
             assert "Ethernet200Gb" in health_info_dict[DEVICE_NAME]
 
     @pytest.mark.xdist_group("long1")

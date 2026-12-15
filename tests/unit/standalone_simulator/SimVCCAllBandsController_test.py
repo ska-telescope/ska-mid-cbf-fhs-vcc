@@ -16,7 +16,6 @@ import os
 from typing import Any
 
 import numpy as np
-import orjson
 import pytest
 from assertpy import assert_that
 from ska_control_model import HealthState, ResultCode
@@ -157,7 +156,7 @@ class TestVCCAllBandsSim:
             sim_fsp_corr_controller_device (:obj:`DeviceProxy`): Proxy to the device under test.
         """
         attribute_value = VCC_SIM_DEFAULT_ATTRIBUTE_VALUES["healthInfo"]
-        assert getattr(sim_vcc_all_bands_device, "healthInfo") == orjson.dumps(attribute_value).decode()
+        assert getattr(sim_vcc_all_bands_device, "healthInfo") == json.dumps(attribute_value)
 
     def test_healthState_override(
         self: TestVCCAllBandsSim,
