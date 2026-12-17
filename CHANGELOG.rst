@@ -14,6 +14,12 @@ This project adheres to `Semantic Versioning <http://semver.org/>`_.
   * Update the ``WidebandInputBufferSimulator`` to inherit from ``ClearFaultsSimulatorApi``,
     which adds the ``clear_faults()`` and ``clear_fault_counters()`` methods.
   * Add the ``state_run`` flag to the WIB status dataclass and simulator ``status()`` return value.
+  * Add checks to the ``state_run`` field when polling the WIB status to determine whether the IP block
+    is in a running state or a reset state. Move the relevant component status to ``HealthState.FAILED``
+    if ``state_run`` transitions from ``True`` to ``False`` (i.e. the WIB stops running unexpectedly).
+    If it returns to ``True`` for three polls in a row, move the component status back to ``HealthState.OK``
+    and call ``clear_faults()`` to reset the ``link_failure``/ ``buffer_overflow`` sticky bits on the IP block.
+  * Each time the Bit Error Rate is calculated, call ``clear_fault_counters()`` to reset the packet drop/error counters on the IP block.
   * Minor naming updates as required to support ska-mid-cbf-fhs-common version 0.10.1.
 
 0.8.1
