@@ -316,7 +316,7 @@ class TestWidebandInputBuffer:
             assert wideband_input_buffer.bit_error_rate >= BER_FAILED_THRESHOLD
             assert health_state is HealthState.FAILED
 
-    def test_determine_ber_status_invalid_band(self, wideband_input_buffer: WidebandInputBufferManager):
+    def test_determine_ber_component_status_invalid_band(self, wideband_input_buffer: WidebandInputBufferManager):
         bad_status = WidebandInputBufferStatus.from_dict(
             {
                 "receive_enable": True,
@@ -345,7 +345,7 @@ class TestWidebandInputBuffer:
         )
 
         with pytest.raises(RuntimeError):
-            wideband_input_buffer.determine_ber_status(bad_status)
+            wideband_input_buffer.determine_ber_component_status(bad_status)
 
     def test_wib_state_healthstate_ok(self, wideband_input_buffer: WidebandInputBufferManager):
         stage = 0
