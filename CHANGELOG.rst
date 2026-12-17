@@ -20,7 +20,7 @@ This project adheres to `Semantic Versioning <http://semver.org/>`_.
     If it returns to ``True`` for three polls in a row, move the component status back to ``HealthState.OK``
     and call ``clear_faults()`` to reset the ``link_failure``/ ``buffer_overflow`` sticky bits on the IP block.
   * Each time the Bit Error Rate is calculated, call ``clear_fault_counters()`` to reset the packet drop/error counters on the IP block.
-  * Minor naming updates as required to support ska-mid-cbf-fhs-common version 0.10.1.
+  * Minor naming updates as required to support ska-mid-cbf-fhs-common version 0.11.0.
 
 0.8.1
 *****
