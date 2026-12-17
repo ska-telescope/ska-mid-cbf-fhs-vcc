@@ -1220,7 +1220,6 @@ class TestVCCAllBandsController:
             health_info_dict = orjson.loads(attr_health_info)
             assert "Ethernet200Gb" in health_info_dict[DEVICE_NAME]
 
-    @pytest.mark.xdist_group("long1")
     def test_power_meter_polling_no_gain_results_in_averaged_values_success(
         self,
         vcc_all_bands_device: tango.DeviceProxy,
@@ -1318,7 +1317,6 @@ class TestVCCAllBandsController:
                 self._pwr_assert(True, "headroom", "X", "exactly", headrooms.value[0][fs_idx], -fs_power_total.value[0][fs_idx], fs_id=fs_id)
                 self._pwr_assert(True, "headroom", "Y", "exactly", headrooms.value[1][fs_idx], -fs_power_total.value[1][fs_idx], fs_id=fs_id)
 
-    @pytest.mark.xdist_group("long2")
     def test_power_meter_polling_with_gain_results_in_averaged_backed_out_values_success(
         self,
         vcc_all_bands_device: tango.DeviceProxy,
@@ -1422,7 +1420,6 @@ class TestVCCAllBandsController:
                 self._pwr_assert(True, "headroom", "X", "oneof", headrooms.value[0][fs_idx], -PWR_0_9_DB, -PWR_0_5_DB, fs_id=fs_id)
                 self._pwr_assert(True, "headroom", "Y", "oneof", headrooms.value[1][fs_idx], -PWR_0_8_DB, -PWR_0_5_DB, fs_id=fs_id)
 
-    @pytest.mark.xdist_group("long3")
     def test_power_meter_polling_no_accumulation_if_no_measurements(
         self,
         vcc_all_bands_device: tango.DeviceProxy,
@@ -1469,7 +1466,6 @@ class TestVCCAllBandsController:
                 self._pwr_assert(True, "headroom", "X", "exactly", headrooms.value[0][fs_idx], 0.0, fs_id=fs_id)
                 self._pwr_assert(True, "headroom", "Y", "exactly", headrooms.value[1][fs_idx], 0.0, fs_id=fs_id)
 
-    @pytest.mark.xdist_group("long4")
     def test_power_meter_polling_exception(
         self,
         vcc_all_bands_device: tango.DeviceProxy,
@@ -1543,7 +1539,6 @@ class TestVCCAllBandsController:
             pwr = mock_component_manager._read_emulated_power()
             assert pwr.timestamp >= 0.0
 
-    @pytest.mark.xdist_group("long5")
     def test_emulation_mode_reads_emulated_power(
         self,
         vcc_all_bands_device: tango.DeviceProxy,

@@ -1,9 +1,11 @@
 import time
+from enum import IntEnum
 from typing import Any
 
 from ska_control_model import HealthState
 from ska_mid_cbf_fhs_common import (
     BaseMonitoringIPBlockManager,
+    ClearFaultsIPBlockManagerMixin,
     EmulatorApi,
     FhsDataclass,
     UInt8,
@@ -37,6 +39,7 @@ class WidebandInputBufferConfig(FhsDataclass):
 ##
 class WidebandInputBufferStatus(FhsDataclass):
     receive_enable: bool = False  # TODO: remove default once emulator status updated
+    state_run: bool = False
     packet_error: bool
     packet_drop: bool
     link_failure: bool
@@ -61,7 +64,13 @@ class WidebandInputBufferStatus(FhsDataclass):
     expected_sample_rate: UInt32 = 0  # TODO: completely remove once emulator status updated
 
 
-class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBufferConfig, WidebandInputBufferStatus]):
+class WidebandInputBufferManagerState(IntEnum):
+    INIT = 0
+    RUNNING = 1
+    RECOVERING = 2
+
+
+class WidebandInputBufferManager(ClearFaultsIPBlockManagerMixin, BaseMonitoringIPBlockManager[WidebandInputBufferConfig, WidebandInputBufferStatus]):
     """Wideband Input Buffer IP block manager."""
 
     @property
@@ -80,6 +89,8 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         self.bit_error_rate = 0
         self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.UNKNOWN, message="BER data has not yet been received from the IP block.")
         self.poll_counter = 0
+        self.wib_state_recovery_counter = 0
+        self.state = WidebandInputBufferManagerState.INIT
 
     def configure(self, config: WidebandInputBufferConfig) -> int:
         """Configure the Wideband Input Buffer."""
@@ -132,9 +143,41 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
             else:
                 self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.OK)
 
-        self.poll_counter = (self.poll_counter + 1) % BER_MEASUREMENT_PERIOD
+            self.clear_fault_counters()
 
         return self.bit_error_rate_health_info
+
+    def determine_wib_state_health(self, status: WidebandInputBufferStatus) -> ComponentStatus:
+        ok = True
+        match self.state:
+            case WidebandInputBufferManagerState.RECOVERING:
+                self.wib_state_recovery_counter = (self.wib_state_recovery_counter + 1) * status.state_run
+                if self.wib_state_recovery_counter == 3:
+                    self.log_info(f"WIB link recovered: total loss-of-signal duration = {status.loss_of_signal_seconds} seconds")
+                    self.clear_faults()
+                    self.state = WidebandInputBufferManagerState.RUNNING
+                    self.wib_state_recovery_counter = 0
+                else:
+                    ok = False
+                    if self.poll_counter == 0:
+                        self.log_info(f"WIB current loss-of-signal duration: {status.loss_of_signal_seconds} seconds")
+            case WidebandInputBufferManagerState.INIT:
+                if status.state_run:
+                    self.state = WidebandInputBufferManagerState.RUNNING
+            case WidebandInputBufferManagerState.RUNNING:
+                if not status.state_run:
+                    ok = False
+                    self.state = WidebandInputBufferManagerState.RECOVERING
+                    self.log_info(f"WIB is unexpectedly no longer in running state: status={status.to_json()}")
+                elif status.buffer_overflow or status.link_failure:
+                    self.log_warning(
+                        "WIB is in running state but one or more fault flags is set: "
+                        f"buffer_overflow={status.buffer_overflow}, link_failure={status.link_failure}"
+                    )
+
+        if ok:
+            return ComponentStatus(health_state=HealthState.OK)
+        return ComponentStatus(health_state=HealthState.FAILED, message="WIB is unexpectedly not in running state.")
 
     def determine_component_statuses_from_ip_block_status(self, status: WidebandInputBufferStatus) -> dict[str, ComponentStatus]:
         status_healthstates = {}
@@ -185,6 +228,10 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         )
 
         status_healthstates["bit_error_rate"] = self.determine_ber_status(status)
+
+        status_healthstates["wib_state"] = self.determine_wib_state_health(status)
+
+        self.poll_counter = (self.poll_counter + 1) % BER_MEASUREMENT_PERIOD
 
         self.logger.info(f"REGISTER_STATUSES={status_healthstates}")
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ska_mid_cbf_fhs_common import BaseSimulatorApi
+from ska_mid_cbf_fhs_common import ClearFaultsSimulatorApi
 
 __all__ = ["WidebandInputBufferSimulator"]
 
@@ -16,10 +16,11 @@ __all__ = ["WidebandInputBufferSimulator"]
 # meta_transport_sample_rate: int
 
 
-class WidebandInputBufferSimulator(BaseSimulatorApi):
+class WidebandInputBufferSimulator(ClearFaultsSimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "receive_enable": True,
+            "state_run": True,
             "packet_error": False,
             "packet_drop": False,
             "link_failure": False,

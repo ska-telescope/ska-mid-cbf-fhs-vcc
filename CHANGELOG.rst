@@ -5,6 +5,17 @@ Change Log
 All notable changes to this project will be documented in this file.
 This project adheres to `Semantic Versioning <http://semver.org/>`_.
 
+0.8.2
+*****
+* CIP-6724: Add WIB state monitoring:
+
+  * Update the ``WidebandInputBufferManager`` to add the ``ClearFaultsIPBlockManagerMixin`` mixin class,
+    which adds the ``clear_faults()`` and ``clear_fault_counters()`` methods.
+  * Update the ``WidebandInputBufferSimulator`` to inherit from ``ClearFaultsSimulatorApi``,
+    which adds the ``clear_faults()`` and ``clear_fault_counters()`` methods.
+  * Add the ``state_run`` flag to the WIB status dataclass and simulator ``status()`` return value.
+  * Minor naming updates as required to support ska-mid-cbf-fhs-common version 0.10.1.
+
 0.8.1
 *****
 * CIP-6814: Disable Ethernet health state monitoring when VCC BITE is in use.
