@@ -24,9 +24,9 @@ _MPF_WEIGHT_VALIDATOR = BeforeValidator(lambda val: _MPF_INF_CONVERT(_MPF_NAN_CO
 
 
 class VCCPowerMeasurement(FhsDataclass):
-    total: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_MEASUREMENT_VALIDATOR] = _MPF_ZERO
-    nd_on: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_MEASUREMENT_VALIDATOR] = _MPF_ZERO
-    nd_off: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False), _MPF_MEASUREMENT_VALIDATOR] = _MPF_ZERO
+    total: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False)] = _MPF_ZERO
+    nd_on: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False)] = _MPF_ZERO
+    nd_off: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False)] = _MPF_ZERO
 
 
 class VCCXYPowerMeasurements(FhsDataclass):

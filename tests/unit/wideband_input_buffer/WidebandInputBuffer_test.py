@@ -5,7 +5,7 @@ import pytest
 from ska_control_model import HealthState, SimulationMode
 
 from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
-from ska_mid_cbf_fhs_vcc.wideband_input_buffer.constants import (
+from ska_mid_cbf_fhs_vcc.helpers.constants import (
     BER_DEGRADED_THRESHOLD,
     BER_FAILED_THRESHOLD,
 )

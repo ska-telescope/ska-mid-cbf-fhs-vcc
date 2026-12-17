@@ -33,13 +33,13 @@ class TestVCCPowerMeasurementDataclasses:
             ),
             pytest.param(
                 *(0.5, nan, 0.3),
-                *(MPFloat("0.5"), MPFloat("0.0"), MPFloat("0.3")),
+                *(MPFloat("0.5"), nan, MPFloat("0.3")),
                 does_not_raise(),
                 id="nan_const_ok",
             ),
             pytest.param(
                 *(0.5, "NaN", 0.3),
-                *(MPFloat("0.5"), MPFloat("0.0"), MPFloat("0.3")),
+                *(MPFloat("0.5"), nan, MPFloat("0.3")),
                 does_not_raise(),
                 id="nan_str_ok",
             ),
