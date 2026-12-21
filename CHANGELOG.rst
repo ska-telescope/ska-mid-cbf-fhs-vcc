@@ -5,6 +5,22 @@ Change Log
 All notable changes to this project will be documented in this file.
 This project adheres to `Semantic Versioning <http://semver.org/>`_.
 
+0.8.2
+*****
+* CIP-6840: Update power attributes:
+
+  * Update power measurements to support NaN all the way down instead of converting to 0. This includes the values reported in various attributes.
+  * Update existing FS power attributes to return a variable length array (10 or 26) depending on the configured band,
+    instead of always returning a length-26 array padded with 0s.
+  * Add the ``wbDbOffset`` and ``fsDbOffset`` attributes, specifying the offset in dB which is now subtracted from ALL power attribute values (excluding headroom).
+  * Add the ``freqWidth`` attribute specifying the width of all FS in MHz, currently a constant.
+  * Add the ``centerFreq`` attribute specifying the center frequency of each FS in MHz, calculated during ConfigureScan.
+  * Add the ``hrMetadata`` attribute specifying the start and end frequencies of each FS in MHz, calculated during ConfigureScan.
+  * Add the ``hrTimestamp`` attribute specifying the timestamp of the most recent power measurement.
+
+* Temporarily update the B123 VCC status dataclass to support the driver status format.
+* Move WIB constants into a global ``helpers/constants.py`` file alongside some new constants.
+
 0.8.1
 *****
 * CIP-6814: Disable Ethernet health state monitoring when VCC BITE is in use.
