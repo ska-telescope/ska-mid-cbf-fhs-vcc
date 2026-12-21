@@ -49,7 +49,7 @@ midcbf:
     #registry: docker.io/library
     #registry: registry.gitlab.com/ska-telescope/ska-mid-cbf/monitor-control/ska-mid-cbf-fhs-vcc
     image: ska-mid-cbf-fhs-vcc
-    tag: 0.8.1
+    tag: 0.8.2
     pullPolicy: IfNotPresent
 
 resources:
