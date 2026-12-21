@@ -7,7 +7,7 @@ from ska_mid_cbf_fhs_common import FhsControllerBaseConfig, FhsDataclass
 class VCCAllBandsFSMetadata(FhsDataclass):
     """Metadata for a Frequency Slice."""
 
-    fs_id: Annotated[int, Field(ge=0, le=25)]
+    fs_id: Annotated[int, Field(ge=1, le=26)]
     start_freq: float
     end_freq: float
 

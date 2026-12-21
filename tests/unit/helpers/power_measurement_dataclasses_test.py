@@ -1,6 +1,6 @@
 from contextlib import AbstractContextManager
 from contextlib import nullcontext as does_not_raise
-from math import inf, nan
+from math import inf, isnan, nan
 from typing import Any
 
 import pytest
@@ -33,13 +33,13 @@ class TestVCCPowerMeasurementDataclasses:
             ),
             pytest.param(
                 *(0.5, nan, 0.3),
-                *(MPFloat("0.5"), nan, MPFloat("0.3")),
+                *(MPFloat("0.5"), MPFloat("nan"), MPFloat("0.3")),
                 does_not_raise(),
                 id="nan_const_ok",
             ),
             pytest.param(
                 *(0.5, "NaN", 0.3),
-                *(MPFloat("0.5"), nan, MPFloat("0.3")),
+                *(MPFloat("0.5"), MPFloat("nan"), MPFloat("0.3")),
                 does_not_raise(),
                 id="nan_str_ok",
             ),
@@ -93,9 +93,9 @@ class TestVCCPowerMeasurementDataclasses:
                 }
             )
             if exp_total is not None:
-                assert result.total == exp_total
-                assert result.nd_on == exp_nd_on
-                assert result.nd_off == exp_nd_off
+                assert result.total == exp_total or (isnan(result.total) and isnan(exp_total))
+                assert result.nd_on == exp_nd_on or (isnan(result.nd_on) and isnan(exp_nd_on))
+                assert result.nd_off == exp_nd_off or (isnan(result.nd_off) and isnan(exp_nd_off))
 
     @pytest.mark.parametrize(
         ("weight", "exp_weight", "exception_expectation"),

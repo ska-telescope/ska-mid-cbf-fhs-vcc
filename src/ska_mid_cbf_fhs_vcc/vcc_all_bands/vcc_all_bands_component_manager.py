@@ -50,6 +50,7 @@ from ska_mid_cbf_fhs_vcc.vcc_all_bands.schemas.configure_vcc_bite import vcc_all
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.utils.admin_online import VccAdminOnline
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import (
     VCCAllBandsConfigureScanArgin,
+    VCCAllBandsConfigureScanFSLaneConfig,
     VCCAllBandsConfigureVCCBiteArgin,
     VCCAllBandsDeconfigureVCCBiteArgin,
     VCCAllBandsFSMetadata,
@@ -84,6 +85,9 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
     input_sample_rate: int
     """:obj:`int`: The input sample rate of this VCC."""
+
+    fs_id_range: Iterable[int]
+    """obj:`Iterable[int]`: The Frequency Slice IDs currently in use."""
 
     freq_width: float = FREQ_WIDTH
     """obj:`float`: The frequency width for the power and gains bins."""
@@ -248,32 +252,35 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             emulation_mode=self.emulation_mode,
         )
 
-        self._config_id = ""
-        self._scan_id = 0
+        self._config_id: str = ""
+        self._scan_id: int = 0
         self.subarray_id = 0
         self.expected_dish_id = None
 
         self._sample_rate: int = 0
-        self.input_sample_rate: int = 0
+        self.input_sample_rate = 0
 
         self.frequency_band = FrequencyBandEnum._1
-        self.frequency_band_offset: list[int] = [0, 0]
+        self.frequency_band_offset = [0, 0]
 
-        self._num_fs = 0
-        self._num_coarse_channels = 0
-        self._num_coarse_channel_gains = 0
-        self.fs_id_range: Iterable[int] = []
+        self._num_fs: int = 0
+        self._num_coarse_channels: int = 0
+        self._num_coarse_channel_gains: int = 0
+        self.fs_id_range = []
 
-        self._fs_lanes = []
+        self._fs_lanes: list[VCCAllBandsConfigureScanFSLaneConfig] = []
         self._coarse_channel_gains: list[float] = []
-        self.fs_gains: list[list[FloatLike]] = []
+        self.fs_gains = []
+        self.fs_metadata = []
+        self.center_freq = []
 
         self._power_meter_measurement_intervals: dict[VCCBandGroup | int, int] = {}
         self._power_meter_measurement_accums: dict[VCCBandGroup | int, VCCXYPowerAccumulator] = {}
-        self._power_meter_poll_count = 0
-        self._power_meter_poll_reset = 1
+        self._power_meter_poll_count: int = 0
+        self._power_meter_poll_reset: int = 1
 
-        self.current_power: dict[VCCBandGroup | int, VCCXYAveragedPowerMeasurements] = {}
+        self.current_power = {}
+        self.latest_power_timestamp = -1
 
         self._create_power_meter_polling_thread()
 
@@ -530,11 +537,12 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
             center_0 = start_freq_offset + (self.freq_width / 2)
             self.center_freq = [center_0 + (self.freq_width * i) for i in range(self._num_fs)]
-            self.fs_metadata = [VCCAllBandsFSMetadata(
-                fs_id=fs_id,
-                start_freq=(start_freq_offset + (self.freq_width * i)),
-                end_freq=(start_freq_offset + (self.freq_width * (i + 1)))
-            ) for i, fs_id in enumerate(self.fs_id_range)]
+            self.fs_metadata = [
+                VCCAllBandsFSMetadata(
+                    fs_id=fs_id, start_freq=(start_freq_offset + (self.freq_width * i)), end_freq=(start_freq_offset + (self.freq_width * (i + 1)))
+                )
+                for i, fs_id in enumerate(self.fs_id_range)
+            ]
 
             self._num_coarse_channel_gains = self._num_coarse_channels * 2
             if len(configuration.vcc_gains_stream_1) != self._num_coarse_channel_gains:

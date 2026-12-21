@@ -26,7 +26,7 @@ class B123VccOsppfbChannelizerStatus(FhsDataclass):
     sample_rate: UInt64
     num_channels: int
     num_polarisations: int
-    gains: list[B123VccOsppfbChannelizerStatusGain]
+    gains: list[B123VccOsppfbChannelizerStatusGain] | list[list[float]]  # TODO: make only list[list[float]] if emulator gets updated
 
 
 class B123VccOsppfbChannelizerConfigureArgin(FhsDataclass):

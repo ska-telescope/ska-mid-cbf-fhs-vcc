@@ -1,14 +1,20 @@
 from __future__ import annotations
 
-from math import isinf, isnan
+from math import isinf, isnan, nan
 from typing import Annotated, Any, cast, overload
 
 from mpmath import mp, mpf
-from pydantic import BeforeValidator, Field, computed_field
+from pydantic import AfterValidator, BeforeValidator, Field, computed_field
 from ska_mid_cbf_fhs_common import FHS_MPMATH_PRECISION, FhsDataclass, FloatLike, MPFloat, UInt64, power_linear_to_db
 
 _MPF_ZERO = MPFloat("0.0")
 _MPF_ONE = MPFloat("1.0")
+
+
+def _VALIDATE_NAN(val):
+    if isnan(val):
+        return val
+    raise ValueError()
 
 
 def _MPF_NAN_CONVERT(val, result_if_nan):
@@ -19,14 +25,16 @@ def _MPF_INF_CONVERT(val, result_if_pos_inf, result_if_neg_inf):
     return (result_if_pos_inf if mpval > 0 else result_if_neg_inf) if isinf(mpval := MPFloat(val)) else mpval
 
 
-_MPF_MEASUREMENT_VALIDATOR = BeforeValidator(lambda val: _MPF_NAN_CONVERT(val, _MPF_ZERO))
+type FloatLikeBetweenZeroAndOneOrNan = Annotated[FloatLike, Field(ge=0, le=1)] | Annotated[FloatLike, AfterValidator(_VALIDATE_NAN)]
+
+
 _MPF_WEIGHT_VALIDATOR = BeforeValidator(lambda val: _MPF_INF_CONVERT(_MPF_NAN_CONVERT(val, _MPF_ZERO), _MPF_ONE, _MPF_ZERO))
 
 
 class VCCPowerMeasurement(FhsDataclass):
-    total: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False)] = _MPF_ZERO
-    nd_on: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False)] = _MPF_ZERO
-    nd_off: Annotated[FloatLike, Field(ge=0, le=1, allow_inf_nan=False)] = _MPF_ZERO
+    total: FloatLikeBetweenZeroAndOneOrNan = nan
+    nd_on: FloatLikeBetweenZeroAndOneOrNan = nan
+    nd_off: FloatLikeBetweenZeroAndOneOrNan = nan
 
 
 class VCCXYPowerMeasurements(FhsDataclass):

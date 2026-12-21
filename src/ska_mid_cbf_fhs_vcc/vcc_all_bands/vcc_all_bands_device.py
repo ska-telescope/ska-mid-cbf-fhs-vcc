@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 import datetime
+from collections.abc import Callable
 from math import nan
 from threading import Event
 from typing import cast
@@ -329,7 +329,7 @@ class VCCAllBandsController(FhsControllerBaseDevice[VCCAllBandsComponentManager]
         Returns:
             :obj:`str`: The timestamp of the most recent power measurement.
         """
-        return datetime.date.fromtimestamp(self.component_manager.latest_power_timestamp).isoformat()
+        return datetime.datetime.fromtimestamp(self.component_manager.latest_power_timestamp).isoformat()
 
     @attribute(
         dtype=float,
