@@ -1,18 +1,19 @@
-from ska_mid_cbf_fhs_common import BaseIPBlockManager, FhsDataclass
+from ska_mid_cbf_fhs_common import BaseIPBlockManager, FhsDataclass, Int64, UInt64
 
 from ska_mid_cbf_fhs_vcc.wideband_frequency_shifter.wideband_frequency_shifter_simulator import WidebandFrequencyShifterSimulator
 
 
 class WidebandFrequencyShifterConfig(FhsDataclass):
     transaction_id: str | None = None
-    shift_frequency: int = 0
+    shift_frequency: Int64
+    sample_rate: UInt64
 
 
 ##
 # status class that will be populated by the APIs and returned to provide the status of Wideband frequency shifter
 ##
 class WidebandFrequencyShifterStatus(FhsDataclass):
-    shift_frequency: int | float
+    shift_frequency: int | float  # TODO: remove float if emulator updated
 
 
 class WidebandFrequencyShifterManager(BaseIPBlockManager[WidebandFrequencyShifterConfig, WidebandFrequencyShifterStatus]):
