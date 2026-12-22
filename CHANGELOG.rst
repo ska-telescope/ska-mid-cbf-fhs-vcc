@@ -12,7 +12,8 @@ This project adheres to `Semantic Versioning <http://semver.org/>`_.
   * Update power measurements to support NaN all the way down instead of converting to 0. This includes the values reported in various attributes.
   * Update existing FS power attributes to return a variable length array (10 or 26) depending on the configured band,
     instead of always returning a length-26 array padded with 0s.
-  * Add the ``wbDbOffset`` and ``fsDbOffset`` attributes, specifying the offset in dB which is now subtracted from ALL power attribute values (excluding headroom).
+  * Add the ``wbDbOffset`` and ``fsDbOffset`` attributes, specifying the offsets in dB which are now subtracted
+    from ALL wideband and FS power attribute values, respectively (excluding headroom). Currently set to a constant value of -66.0 dB.
   * Add the ``freqWidth`` attribute specifying the width of all FS in MHz, currently a constant.
   * Add the ``centerFreq`` attribute specifying the center frequency of each FS in MHz, calculated during ConfigureScan.
   * Add the ``hrMetadata`` attribute specifying the start and end frequencies of each FS in MHz, calculated during ConfigureScan.
