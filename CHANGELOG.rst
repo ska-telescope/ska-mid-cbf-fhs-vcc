@@ -20,6 +20,7 @@ This project adheres to `Semantic Versioning <http://semver.org/>`_.
   * Add the ``hrTimestamp`` attribute specifying the timestamp of the most recent power measurement.
 
 * Temporarily update the B123 VCC status dataclass to support the driver status format.
+* Update the Frequency Shifter config dataclass to take a sample rate to support the driver.
 * Move WIB constants into a global ``helpers/constants.py`` file alongside some new constants.
 
 0.8.1

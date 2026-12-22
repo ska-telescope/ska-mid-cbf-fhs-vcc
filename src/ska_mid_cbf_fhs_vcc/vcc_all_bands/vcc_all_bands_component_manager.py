@@ -578,7 +578,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             # WFS Configuration
             self.log_debug("Wideband Frequency Shifter Configuring..", transaction_id)
             result = self.wideband_frequency_shifter.configure(
-                WidebandFrequencyShifterConfig(shift_frequency=self.frequency_band_offset[0], transaction_id=transaction_id)
+                WidebandFrequencyShifterConfig(shift_frequency=self.frequency_band_offset[0], sample_rate=self._sample_rate, transaction_id=transaction_id)
             )
             if result == 1:
                 self.log_error("Configuration of Wideband Frequency Shifter failed.", transaction_id)
