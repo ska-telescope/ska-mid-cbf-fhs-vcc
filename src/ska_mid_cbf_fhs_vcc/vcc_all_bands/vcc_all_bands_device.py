@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import datetime
 from collections.abc import Callable
+from math import nan
 from threading import Event
 from typing import cast
 
@@ -12,13 +14,11 @@ from tango.server import attribute, command, device_property
 
 from ska_mid_cbf_fhs_vcc import release as release_info
 from ska_mid_cbf_fhs_vcc.helpers.frequency_band_enums import FrequencyBandEnum, VCCBandGroup
-from ska_mid_cbf_fhs_vcc.helpers.power_measurement import VCCAveragedPowerMeasurement
+from ska_mid_cbf_fhs_vcc.helpers.power_measurement import VCCAveragedPowerMeasurement, VCCXYAveragedPowerMeasurements
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager import VCCAllBandsComponentManager
 
 
-class VCCAllBandsController(
-    FhsControllerBaseDevice[VCCAllBandsComponentManager],
-):
+class VCCAllBandsController(FhsControllerBaseDevice[VCCAllBandsComponentManager]):
     """Tango device class for the VCC All Bands Controller."""
 
     def set_local_change_events(self) -> None:
@@ -142,6 +142,31 @@ class VCCAllBandsController(
         return self.component_manager.subarray_id
 
     @attribute(
+        dtype=float,
+        doc="The width in MHz of all Frequency Slices.",
+    )
+    def freqWidth(self) -> float:
+        """Read-only Tango attribute specifying the width in MHz of all Frequency Slices.
+
+        Returns:
+            :obj:`list[float]`: The width in MHz of all Frequency Slices.
+        """
+        return self.component_manager.freq_width
+
+    @attribute(
+        dtype=(float,),
+        max_dim_x=26,
+        doc="The center frequency of each Frequency Slice in use.",
+    )
+    def centerFreq(self) -> list[float]:
+        """Read-only Tango attribute specifying the center frequency of each Frequency Slice in use.
+
+        Returns:
+            :obj:`list[float]`: The center frequency of each Frequency Slice in use.
+        """
+        return self.component_manager.center_freq
+
+    @attribute(
         dtype=((float,),),
         max_dim_x=3,
         max_dim_y=2,
@@ -162,12 +187,7 @@ class VCCAllBandsController(
             measurements = self.component_manager.current_power.get(VCCBandGroup.B123, None)
         else:
             measurements = self.component_manager.current_power.get(VCCBandGroup.B45A, None)
-        if measurements is None:
-            return self._get_default_wideband_power()
-        return [
-            [measurements.x.nd_off, measurements.x.nd_on, measurements.x.total],
-            [measurements.y.nd_off, measurements.y.nd_on, measurements.y.total],
-        ]
+        return self._generate_wb_power_attr(measurements, self.component_manager.wb_db_offset)
 
     @attribute(
         dtype=((float,),),
@@ -187,12 +207,7 @@ class VCCAllBandsController(
                 [[polX_pwr_nd_off, polX_pwr_nd_on, polX_pwr_total], [polY_pwr_nd_off, polY_pwr_nd_on, polY_pwr_total]]
         """
         measurements = self.component_manager.current_power.get(VCCBandGroup.B5B, None)
-        if measurements is None:
-            return self._get_default_wideband_power()
-        return [
-            [measurements.x.nd_off, measurements.x.nd_on, measurements.x.total],
-            [measurements.y.nd_off, measurements.y.nd_on, measurements.y.total],
-        ]
+        return self._generate_wb_power_attr(measurements, self.component_manager.wb_db_offset)
 
     @attribute(
         dtype=(str,),
@@ -236,7 +251,7 @@ class VCCAllBandsController(
             :obj:`list[list[FloatLike]]`: The current average total power of each FS power meter, in the format:
                 [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]
         """
-        return self._generate_fs_power_attr(lambda power_measurement: power_measurement.total_backed_out)
+        return self._generate_fs_power_attr(lambda power_measurement: power_measurement.total_backed_out, self.component_manager.fs_db_offset)
 
     @attribute(
         dtype=((float,),),
@@ -254,7 +269,7 @@ class VCCAllBandsController(
             :obj:`list[list[FloatLike]]`: The current average noise-diode-ON power of each FS power meter, in the format:
                 [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]
         """
-        return self._generate_fs_power_attr(lambda power_measurement: power_measurement.nd_on_backed_out)
+        return self._generate_fs_power_attr(lambda power_measurement: power_measurement.nd_on_backed_out, self.component_manager.fs_db_offset)
 
     @attribute(
         dtype=((float,),),
@@ -273,7 +288,7 @@ class VCCAllBandsController(
             :obj:`list[list[FloatLike]]`: The current average noise-diode-OFF power of each FS power meter, in the format:
                 [[fs1_pwr_polX, fs2_pwr_polX, ...], [fs1_pwr_polY, fs2_pwr_polY, ...]]
         """
-        return self._generate_fs_power_attr(lambda power_measurement: power_measurement.nd_off_backed_out)
+        return self._generate_fs_power_attr(lambda power_measurement: power_measurement.nd_off_backed_out, self.component_manager.fs_db_offset)
 
     @attribute(
         dtype=((float,),),
@@ -289,6 +304,56 @@ class VCCAllBandsController(
                 [[fs1_hr_x, fs2_hr_x, ...], [fs1_hr_y, fs2_hr_y, ...]]
         """
         return self._generate_fs_power_attr(lambda power_measurement: power_measurement.headroom)
+
+    @attribute(
+        dtype=(str,),
+        max_dim_x=26,
+        doc="Metadata for each Frequency Slice in use as a list of JSON strings.",
+    )
+    def hrMetadata(self) -> list[str]:
+        """Read-only Tango attribute specifying metadata for each Frequency Slice in use,
+        including FS ID, start frequency, and end frequency, as a list of JSON strings.
+
+        Returns:
+            :obj:`list[str]`: Metadata for each Frequency Slice in use as a list of JSON strings.
+        """
+        return [md.to_json() for md in self.component_manager.fs_metadata]
+
+    @attribute(
+        dtype=str,
+        doc="The timestamp of the most recent power measurement.",
+    )
+    def hrTimestamp(self) -> str:
+        """Read-only Tango attribute specifying the timestamp of the most recent power measurement.
+
+        Returns:
+            :obj:`str`: The timestamp of the most recent power measurement.
+        """
+        return datetime.datetime.fromtimestamp(self.component_manager.latest_power_timestamp).isoformat()
+
+    @attribute(
+        dtype=float,
+        doc="The dB offset of all reported wideband power measurements.",
+    )
+    def wbDbOffset(self) -> float:
+        """Read-only Tango attribute specifying the dB offset of all reported wideband power measurements.
+
+        Returns:
+            :obj:`float`: The dB offset of all reported wideband power measurements.
+        """
+        return self.component_manager.wb_db_offset
+
+    @attribute(
+        dtype=float,
+        doc="The dB offset of all reported FS power measurements.",
+    )
+    def fsDbOffset(self) -> float:
+        """Read-only Tango attribute specifying the dB offset of all reported FS power measurements.
+
+        Returns:
+            :obj:`float`: The dB offset of all reported FS power measurements.
+        """
+        return self.component_manager.fs_db_offset
 
     @attribute(
         dtype=(str,),
@@ -462,18 +527,23 @@ class VCCAllBandsController(
         )
 
     def _get_default_wideband_power(self) -> list[list[FloatLike]]:
-        return [[0.0] * 3] * 2
+        return [[nan] * 3] * 2
 
-    def _generate_fs_power_attr(self, extract_fn: Callable[[VCCAveragedPowerMeasurement], FloatLike]) -> list[list[FloatLike]]:
+    def _generate_wb_power_attr(self, measurements: VCCXYAveragedPowerMeasurements | None, db_offset: float = 0.0) -> list[list[FloatLike]]:
+        if measurements is None:
+            return self._get_default_wideband_power()
+        return [
+            [measurements.x.nd_off - db_offset, measurements.x.nd_on - db_offset, measurements.x.total - db_offset],
+            [measurements.y.nd_off - db_offset, measurements.y.nd_on - db_offset, measurements.y.total - db_offset],
+        ]
+
+    def _generate_fs_power_attr(self, extract_fn: Callable[[VCCAveragedPowerMeasurement], FloatLike], db_offset: float = 0.0) -> list[list[FloatLike]]:
         output: list[list[FloatLike]] = [[], []]
-        for fs in range(1, 27):
+        for fs in self.component_manager.fs_id_range:
             fs_power = self.component_manager.current_power.get(fs, None)
-            if fs_power is None:
-                output[0].append(0.0)
-                output[1].append(0.0)
-            else:
-                output[0].append(extract_fn(fs_power.x))
-                output[1].append(extract_fn(fs_power.y))
+            if fs_power is not None:
+                output[0].append(extract_fn(fs_power.x) - db_offset)
+                output[1].append(extract_fn(fs_power.y) - db_offset)
         return output
 
 

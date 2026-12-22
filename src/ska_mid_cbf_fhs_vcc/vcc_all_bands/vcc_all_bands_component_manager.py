@@ -35,6 +35,7 @@ from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client import VccControllerGRP
 from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client_protocol import VccControllerGRPCClientProtocol
 from ska_mid_cbf_fhs_vcc.grpc.vcc_controller_grpc_client_sim import VccControllerGRPCClientSim
 from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
+from ska_mid_cbf_fhs_vcc.helpers.constants import FREQ_WIDTH, FS_DB_OFFSET, WB_DB_OFFSET
 from ska_mid_cbf_fhs_vcc.helpers.frequency_band_enums import FrequencyBandEnum, VCCBandGroup, freq_band_dict
 from ska_mid_cbf_fhs_vcc.helpers.power_measurement import (
     VCCPowerMeasurement,
@@ -49,8 +50,10 @@ from ska_mid_cbf_fhs_vcc.vcc_all_bands.schemas.configure_vcc_bite import vcc_all
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.utils.admin_online import VccAdminOnline
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import (
     VCCAllBandsConfigureScanArgin,
+    VCCAllBandsConfigureScanFSLaneConfig,
     VCCAllBandsConfigureVCCBiteArgin,
     VCCAllBandsDeconfigureVCCBiteArgin,
+    VCCAllBandsFSMetadata,
     VCCAllBandsGoToIdleArgin,
 )
 from ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager import VCCBiteManager, VCCSourceSelect
@@ -83,11 +86,32 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     input_sample_rate: int
     """:obj:`int`: The input sample rate of this VCC."""
 
+    fs_id_range: Iterable[int]
+    """obj:`Iterable[int]`: The Frequency Slice IDs currently in use."""
+
+    freq_width: float = FREQ_WIDTH
+    """obj:`float`: The frequency width for the power and gains bins."""
+
+    center_freq: list[float]
+    """obj:`list[float]`: The center frequency of each Frequency Slice in use."""
+
+    fs_metadata: list[VCCAllBandsFSMetadata]
+    """obj:`list[VCCAllBandsFSMetadata]`: Metadata for each Frequency Slice in use."""
+
     fs_gains: list[list[FloatLike]]
     """:obj:`list[list[FloatLike]]`: FS gains in dB for X and Y polarizations. Format: [[fs1_gain_x, fs2_gain_x, ...], [fs1_gain_y, fs2_gain_y, ...]]"""
 
     current_power: dict[VCCBandGroup | int, VCCXYAveragedPowerMeasurements]
     """:obj:`dict[VCCBandGroup | int, VCCXYAveragedPowerMeasurements]`: Current average power measurements for all power meters."""
+
+    latest_power_timestamp: int
+    """obj:`int`: Timestamp of the most recent power measurement, in seconds."""
+
+    wb_db_offset: float = WB_DB_OFFSET
+    """obj:`float`: The dB offset to apply to wideband power measurement attribute values."""
+
+    fs_db_offset: float = FS_DB_OFFSET
+    """obj:`float`: The dB offset to apply to FS power measurement attribute values."""
 
     vlan_lookup: dict
     """dict containing the FS to VLAN mappings, parsed from the YAML file"""
@@ -228,32 +252,35 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             emulation_mode=self.emulation_mode,
         )
 
-        self._config_id = ""
-        self._scan_id = 0
+        self._config_id: str = ""
+        self._scan_id: int = 0
         self.subarray_id = 0
         self.expected_dish_id = None
 
         self._sample_rate: int = 0
-        self.input_sample_rate: int = 0
+        self.input_sample_rate = 0
 
         self.frequency_band = FrequencyBandEnum._1
-        self.frequency_band_offset: list[int] = [0, 0]
+        self.frequency_band_offset = [0, 0]
 
-        self._num_fs = 0
-        self._num_coarse_channels = 0
-        self._num_coarse_channel_gains = 0
-        self._fs_id_range: Iterable[int] = []
+        self._num_fs: int = 0
+        self._num_coarse_channels: int = 0
+        self._num_coarse_channel_gains: int = 0
+        self.fs_id_range = []
 
-        self._fs_lanes = []
+        self._fs_lanes: list[VCCAllBandsConfigureScanFSLaneConfig] = []
         self._coarse_channel_gains: list[float] = []
-        self.fs_gains: list[list[FloatLike]] = []
+        self.fs_gains = []
+        self.fs_metadata = []
+        self.center_freq = []
 
         self._power_meter_measurement_intervals: dict[VCCBandGroup | int, int] = {}
         self._power_meter_measurement_accums: dict[VCCBandGroup | int, VCCXYPowerAccumulator] = {}
-        self._power_meter_poll_count = 0
-        self._power_meter_poll_reset = 1
+        self._power_meter_poll_count: int = 0
+        self._power_meter_poll_reset: int = 1
 
-        self.current_power: dict[VCCBandGroup | int, VCCXYAveragedPowerMeasurements] = {}
+        self.current_power = {}
+        self.latest_power_timestamp = -1
 
         self._create_power_meter_polling_thread()
 
@@ -495,7 +522,8 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 case FrequencyBandEnum._1 | FrequencyBandEnum._2:
                     self._num_fs = 10
                     self._num_coarse_channels = 10
-                    self._fs_id_range = range(9, 19)
+                    self.fs_id_range = range(9, 19)
+                    start_freq_offset = self.frequency_band_offset[0]
                 case FrequencyBandEnum._3 | FrequencyBandEnum._4:
                     self._reset_data()
                     raise ValueError("Bands 3/4 not implemented")
@@ -504,7 +532,17 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 case _:
                     self._num_fs = 26
                     self._num_coarse_channels = 30
-                    self._fs_id_range = range(1, 27)
+                    self.fs_id_range = range(1, 27)
+                    start_freq_offset = 0  # TODO: how to handle freq offset in band 5?
+
+            center_0 = start_freq_offset + (self.freq_width / 2)
+            self.center_freq = [center_0 + (self.freq_width * i) for i in range(self._num_fs)]
+            self.fs_metadata = [
+                VCCAllBandsFSMetadata(
+                    fs_id=fs_id, start_freq=(start_freq_offset + (self.freq_width * i)), end_freq=(start_freq_offset + (self.freq_width * (i + 1)))
+                )
+                for i, fs_id in enumerate(self.fs_id_range)
+            ]
 
             self._num_coarse_channel_gains = self._num_coarse_channels * 2
             if len(configuration.vcc_gains_stream_1) != self._num_coarse_channel_gains:
@@ -540,7 +578,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             # WFS Configuration
             self.log_debug("Wideband Frequency Shifter Configuring..", transaction_id)
             result = self.wideband_frequency_shifter.configure(
-                WidebandFrequencyShifterConfig(shift_frequency=self.frequency_band_offset[0], transaction_id=transaction_id)
+                WidebandFrequencyShifterConfig(shift_frequency=self.frequency_band_offset[0], sample_rate=self._sample_rate, transaction_id=transaction_id)
             )
             if result == 1:
                 self.log_error("Configuration of Wideband Frequency Shifter failed.", transaction_id)
@@ -1005,19 +1043,19 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
         self._power_meter_poll_count = (self._power_meter_poll_count + 1) % self._power_meter_poll_reset
 
         if self.frequency_band <= 3:
-            self._accumulate_power(VCCBandGroup.B123, power_measurements_response.b123)
+            self._accumulate_power(VCCBandGroup.B123, power_measurements_response.b123, power_measurements_response.timestamp)
         if self.frequency_band >= 4:
-            self._accumulate_power(VCCBandGroup.B45A, power_measurements_response.b45a)
+            self._accumulate_power(VCCBandGroup.B45A, power_measurements_response.b45a, power_measurements_response.timestamp)
         if self.frequency_band >= 5:
-            self._accumulate_power(VCCBandGroup.B5B, power_measurements_response.b5b)
-        for fs_id in self._fs_id_range:
-            self._accumulate_power(fs_id, power_measurements_response.fs[fs_id])
+            self._accumulate_power(VCCBandGroup.B5B, power_measurements_response.b5b, power_measurements_response.timestamp)
+        for fs_id in self.fs_id_range:
+            self._accumulate_power(fs_id, power_measurements_response.fs[fs_id], power_measurements_response.timestamp)
 
     def _power_meter_poll_exc_body(self, exception: Exception) -> None:
         """Log an error if an exception occurs during power meter polling."""
         self.log_exception("An unexpected exception occurred during power meter polling.")
 
-    def _accumulate_power(self, power_meter_id: VCCBandGroup | int, power_measurements: VCCXYPowerMeasurements):
+    def _accumulate_power(self, power_meter_id: VCCBandGroup | int, power_measurements: VCCXYPowerMeasurements, timestamp: int):
         """Accumulate power measurements for a single power meter."""
         itvl = self._power_meter_measurement_intervals[power_meter_id]
         accumulator = self._power_meter_measurement_accums[power_meter_id]
@@ -1031,6 +1069,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                     gain_idx -= 8
                 xy_avg_power_db.apply_gain(self.fs_gains[0][gain_idx], self.fs_gains[1][gain_idx])
             self.current_power[power_meter_id] = xy_avg_power_db
+            self.latest_power_timestamp = timestamp
 
     def _read_emulated_power(self) -> VCCPowerMeasurementResponse:
         """Read power measurements from all power meter emulators.
