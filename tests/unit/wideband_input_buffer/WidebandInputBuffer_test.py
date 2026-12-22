@@ -5,7 +5,7 @@ import pytest
 from ska_control_model import HealthState, SimulationMode
 
 from ska_mid_cbf_fhs_vcc.grpc.vcc_driver_grpc_client import VccDriverGRPCClient
-from ska_mid_cbf_fhs_vcc.wideband_input_buffer.constants import (
+from ska_mid_cbf_fhs_vcc.helpers.constants import (
     BER_DEGRADED_THRESHOLD,
     BER_FAILED_THRESHOLD,
 )
@@ -84,7 +84,7 @@ class TestWidebandInputBuffer:
         with (
             mock.patch("ska_mid_cbf_fhs_common.EmulatorApi", autospec=True) as mock_emu_api,
             mock.patch("ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferManager.emulator_api_class", mock_emu_api),
-            mock.patch("ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.STOP_TIMEOUT_SEC", new=3.0),
+            mock.patch("ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WIB_STOP_TIMEOUT_SEC", new=3.0),
             mock.patch("ska_mid_cbf_fhs_common.BaseMonitoringIPBlockManager.stop", return_value=0),
         ):
             mock_emu_api.state = lambda: "BADSTATE"

@@ -5,7 +5,7 @@ Change Log
 All notable changes to this project will be documented in this file.
 This project adheres to `Semantic Versioning <http://semver.org/>`_.
 
-0.8.2
+0.8.3
 *****
 * CIP-6724: Add WIB state monitoring:
 
@@ -21,6 +21,24 @@ This project adheres to `Semantic Versioning <http://semver.org/>`_.
     and call ``clear_faults()`` to reset the ``link_failure``/ ``buffer_overflow`` sticky bits on the IP block.
   * Each time the Bit Error Rate is calculated, call ``clear_fault_counters()`` to reset the packet drop/error counters on the IP block.
   * Minor naming updates as required to support ska-mid-cbf-fhs-common version 0.11.0.
+
+0.8.2
+*****
+* CIP-6840: Update power attributes:
+
+  * Update power measurements to support NaN all the way down instead of converting to 0. This includes the values reported in various attributes.
+  * Update existing FS power attributes to return a variable length array (10 or 26) depending on the configured band,
+    instead of always returning a length-26 array padded with 0s.
+  * Add the ``wbDbOffset`` and ``fsDbOffset`` attributes, specifying the offsets in dB which are now subtracted
+    from ALL wideband and FS power attribute values, respectively (excluding headroom). Currently set to a constant value of -66.0 dB.
+  * Add the ``freqWidth`` attribute specifying the width of all FS in MHz, currently a constant.
+  * Add the ``centerFreq`` attribute specifying the center frequency of each FS in MHz, calculated during ConfigureScan.
+  * Add the ``hrMetadata`` attribute specifying the start and end frequencies of each FS in MHz, calculated during ConfigureScan.
+  * Add the ``hrTimestamp`` attribute specifying the timestamp of the most recent power measurement.
+
+* Temporarily update the B123 VCC status dataclass to support the driver status format.
+* Update the Frequency Shifter config dataclass to take a sample rate to support the driver.
+* Move WIB constants into a global ``helpers/constants.py`` file alongside some new constants.
 
 0.8.1
 *****

@@ -4,6 +4,14 @@ from pydantic import Field
 from ska_mid_cbf_fhs_common import FhsControllerBaseConfig, FhsDataclass
 
 
+class VCCAllBandsFSMetadata(FhsDataclass):
+    """Metadata for a Frequency Slice."""
+
+    fs_id: Annotated[int, Field(ge=1, le=26)]
+    start_freq: float
+    end_freq: float
+
+
 class VCCAllBandsConfigureScanPowerMeterConfig(FhsDataclass):
     """Dataclass representing a power meter configuration as part of the VCC All Bands ConfigureScan input parameter."""
 

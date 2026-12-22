@@ -1,4 +1,5 @@
 # type: ignore[reportAttributeAccessIssue]
+import datetime
 import itertools
 import json
 import logging
@@ -6,6 +7,7 @@ import os
 import time
 from base64 import b64encode
 from collections.abc import Generator, Iterable
+from math import isnan, nan
 from typing import Any, Literal
 from unittest import mock
 
@@ -216,6 +218,21 @@ class TestVCCAllBandsController:
             config_str = config_file.read()
         vcc_all_bands_device.command_inout("DeconfigureVCCBite", config_str)
 
+    def run_configure_scan_assert_configured_state(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        self.run_configure_scan(vcc_all_bands_device)
+        DeviceTestUtils.assert_lrc_completed(
+            vcc_all_bands_device,
+            vcc_all_bands_event_tracer,
+            EVENT_TIMEOUT,
+            "ConfigureScan",
+            passing_result_codes=[ResultCode.OK],
+        )
+        assert vcc_all_bands_device.read_attribute("configurationState").value == FhsState.CONFIGURED
+
     def test_init(self, vcc_all_bands_device: tango.DeviceProxy):
         assert vcc_all_bands_device.state() == DevState.ON
 
@@ -291,34 +308,19 @@ class TestVCCAllBandsController:
     def test_admin_mode_online(self, vcc_all_bands_device: tango.DeviceProxy):
         assert vcc_all_bands_device.adminMode == AdminMode.ONLINE
 
-    def test_misc_attribute_reads(self, vcc_all_bands_device: tango.DeviceProxy):
-        assert vcc_all_bands_device.read_attribute("bitErrorRate").value >= 0
-        assert len(vcc_all_bands_device.read_attribute("vlanLookup").value) > 0
-        assert len(vcc_all_bands_device.read_attribute("widebandLabels").value) == 3
-
-        with mock.patch(
-            "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager.current_power",
-            new_callable=mock.PropertyMock,
-            return_value={},
-            create=True,
-        ):
-            assert vcc_all_bands_device.read_attribute("widebandPower1").value[0][0] == 0.0
-            assert vcc_all_bands_device.read_attribute("widebandPower2").value[0][0] == 0.0
-
     def test_configure_scan(
         self,
         vcc_all_bands_device: tango.DeviceProxy,
         vcc_all_bands_event_tracer: TangoEventTracer,
     ):
-        self.run_configure_scan(vcc_all_bands_device)
-        DeviceTestUtils.assert_lrc_completed(
-            vcc_all_bands_device,
-            vcc_all_bands_event_tracer,
-            EVENT_TIMEOUT,
-            "ConfigureScan",
-            passing_result_codes=[ResultCode.OK],
-        )
-        assert vcc_all_bands_device.read_attribute("configurationState").value == FhsState.CONFIGURED
+        self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        assert vcc_all_bands_device.read_attribute("bitErrorRate").value >= 0
+        assert len(vcc_all_bands_device.read_attribute("vlanLookup").value) > 0
+        assert len(vcc_all_bands_device.read_attribute("widebandLabels").value) == 3
+        assert vcc_all_bands_device.read_attribute("freqWidth").value > 0
+        assert len(vcc_all_bands_device.read_attribute("centerFreq").value) == 10
+        assert json.loads(vcc_all_bands_device.read_attribute("hrMetadata").value[0]).get("fs_id", None) == 9
+        assert datetime.datetime.fromisoformat(vcc_all_bands_device.read_attribute("hrTimestamp").value) <= datetime.datetime.now()
 
     def test_configure_scan_validation_failure(
         self,
@@ -500,7 +502,7 @@ class TestVCCAllBandsController:
         vcc_all_bands_device: tango.DeviceProxy,
         vcc_all_bands_event_tracer: TangoEventTracer,
     ):
-        self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         self.run_go_to_idle(vcc_all_bands_device)
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -516,7 +518,7 @@ class TestVCCAllBandsController:
         vcc_all_bands_device: tango.DeviceProxy,
         vcc_all_bands_event_tracer: TangoEventTracer,
     ):
-        self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         self.run_go_to_idle(vcc_all_bands_device, "tests/test_data/command_inputs/go_to_idle_invalid.json")
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -531,7 +533,7 @@ class TestVCCAllBandsController:
         vcc_all_bands_device: tango.DeviceProxy,
         vcc_all_bands_event_tracer: TangoEventTracer,
     ):
-        self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._stop_power_meter_polling",
             side_effect=Exception("mock_error"),
@@ -564,7 +566,7 @@ class TestVCCAllBandsController:
         vcc_all_bands_device: tango.DeviceProxy,
         vcc_all_bands_event_tracer: TangoEventTracer,
     ):
-        self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         with mock.patch(
             f"{patch_class}.deconfigure",
             side_effect=side_effect,
@@ -840,7 +842,7 @@ class TestVCCAllBandsController:
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._stop_power_meter_polling"
         ) as mock_stop_polling:
-            self.test_configure_scan(vcc_all_bands_device, vcc_all_bands_event_tracer)
+            self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
             mock_stop_polling.reset_mock()
             vcc_all_bands_device.command_inout("Init")
             time.sleep(1)
@@ -1277,44 +1279,46 @@ class TestVCCAllBandsController:
             )
             time.sleep(8)
 
-            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1")
-            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2")
-            fs_power_total = vcc_all_bands_device.read_attribute("vccPower")
-            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower")
-            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower")
-            headrooms = vcc_all_bands_device.read_attribute("headrooms")
+            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1").value
+            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2").value
+            fs_power_total = vcc_all_bands_device.read_attribute("vccPower").value
+            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower").value
+            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower").value
+            headrooms = vcc_all_bands_device.read_attribute("headrooms").value
+            wb_offset = vcc_all_bands_device.read_attribute("wbDbOffset").value
+            fs_offset = vcc_all_bands_device.read_attribute("fsDbOffset").value
 
             for wb_power in (wb_power1, wb_power2):
-                self._pwr_assert(False, "off", "X", "between", wb_power.value[0][0], PWR_0_4_DB, PWR_0_5_DB)
-                self._pwr_assert(False, "on", "X", "between", wb_power.value[0][1], PWR_0_5_DB, PWR_0_7_DB)
-                self._pwr_assert(False, "total", "X", "between", wb_power.value[0][2], PWR_0_5_DB, PWR_0_9_DB)
-                self._pwr_assert(False, "off", "Y", "between", wb_power.value[1][0], PWR_0_3_DB, PWR_0_5_DB)
-                self._pwr_assert(False, "on", "Y", "between", wb_power.value[1][1], PWR_0_5_DB, PWR_0_6_DB)
-                self._pwr_assert(False, "total", "Y", "between", wb_power.value[1][2], PWR_0_5_DB, PWR_0_8_DB)
+                self._pwr_assert(False, "off", "X", "between", wb_power[0][0], PWR_0_4_DB, PWR_0_5_DB, wb_offset)
+                self._pwr_assert(False, "on", "X", "between", wb_power[0][1], PWR_0_5_DB, PWR_0_7_DB, wb_offset)
+                self._pwr_assert(False, "total", "X", "between", wb_power[0][2], PWR_0_5_DB, PWR_0_9_DB, wb_offset)
+                self._pwr_assert(False, "off", "Y", "between", wb_power[1][0], PWR_0_3_DB, PWR_0_5_DB, wb_offset)
+                self._pwr_assert(False, "on", "Y", "between", wb_power[1][1], PWR_0_5_DB, PWR_0_6_DB, wb_offset)
+                self._pwr_assert(False, "total", "Y", "between", wb_power[1][2], PWR_0_5_DB, PWR_0_8_DB, wb_offset)
 
             for fs_id in range(1, 6):
                 fs_idx = fs_id - 1
-                self._pwr_assert(True, "off", "X", "between", fs_power_off.value[0][fs_idx], PWR_0_4_DB, PWR_0_5_DB, fs_id)
-                self._pwr_assert(True, "on", "X", "between", fs_power_on.value[0][fs_idx], PWR_0_5_DB, PWR_0_7_DB, fs_id)
-                self._pwr_assert(True, "total", "X", "between", fs_power_total.value[0][fs_idx], PWR_0_5_DB, PWR_0_9_DB, fs_id)
-                self._pwr_assert(True, "off", "Y", "between", fs_power_off.value[1][fs_idx], PWR_0_3_DB, PWR_0_5_DB, fs_id)
-                self._pwr_assert(True, "on", "Y", "between", fs_power_on.value[1][fs_idx], PWR_0_5_DB, PWR_0_6_DB, fs_id)
-                self._pwr_assert(True, "total", "Y", "between", fs_power_total.value[1][fs_idx], PWR_0_5_DB, PWR_0_8_DB, fs_id)
+                self._pwr_assert(True, "off", "X", "between", fs_power_off[0][fs_idx], PWR_0_4_DB, PWR_0_5_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "on", "X", "between", fs_power_on[0][fs_idx], PWR_0_5_DB, PWR_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "total", "X", "between", fs_power_total[0][fs_idx], PWR_0_5_DB, PWR_0_9_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "off", "Y", "between", fs_power_off[1][fs_idx], PWR_0_3_DB, PWR_0_5_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "on", "Y", "between", fs_power_on[1][fs_idx], PWR_0_5_DB, PWR_0_6_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "total", "Y", "between", fs_power_total[1][fs_idx], PWR_0_5_DB, PWR_0_8_DB, fs_offset, fs_id)
 
-                self._pwr_assert(True, "headroom", "X", "exactly", headrooms.value[0][fs_idx], -fs_power_total.value[0][fs_idx], fs_id=fs_id)
-                self._pwr_assert(True, "headroom", "Y", "exactly", headrooms.value[1][fs_idx], -fs_power_total.value[1][fs_idx], fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "X", "exactly", headrooms[0][fs_idx], -fs_power_total[0][fs_idx] - fs_offset, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "Y", "exactly", headrooms[1][fs_idx], -fs_power_total[1][fs_idx] - fs_offset, fs_id=fs_id)
 
             for fs_id in range(6, 9):
                 fs_idx = fs_id - 1
-                self._pwr_assert(True, "off", "X", "oneof", fs_power_off.value[0][fs_idx], PWR_0_4_DB, PWR_0_5_DB, fs_id)
-                self._pwr_assert(True, "on", "X", "oneof", fs_power_on.value[0][fs_idx], PWR_0_5_DB, PWR_0_7_DB, fs_id)
-                self._pwr_assert(True, "total", "X", "oneof", fs_power_total.value[0][fs_idx], PWR_0_5_DB, PWR_0_9_DB, fs_id)
-                self._pwr_assert(True, "off", "Y", "oneof", fs_power_off.value[1][fs_idx], PWR_0_3_DB, PWR_0_5_DB, fs_id)
-                self._pwr_assert(True, "on", "Y", "oneof", fs_power_on.value[1][fs_idx], PWR_0_5_DB, PWR_0_6_DB, fs_id)
-                self._pwr_assert(True, "total", "Y", "oneof", fs_power_total.value[1][fs_idx], PWR_0_5_DB, PWR_0_8_DB, fs_id)
+                self._pwr_assert(True, "off", "X", "oneof", fs_power_off[0][fs_idx], PWR_0_4_DB, PWR_0_5_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "on", "X", "oneof", fs_power_on[0][fs_idx], PWR_0_5_DB, PWR_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "total", "X", "oneof", fs_power_total[0][fs_idx], PWR_0_5_DB, PWR_0_9_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "off", "Y", "oneof", fs_power_off[1][fs_idx], PWR_0_3_DB, PWR_0_5_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "on", "Y", "oneof", fs_power_on[1][fs_idx], PWR_0_5_DB, PWR_0_6_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "total", "Y", "oneof", fs_power_total[1][fs_idx], PWR_0_5_DB, PWR_0_8_DB, fs_offset, fs_id)
 
-                self._pwr_assert(True, "headroom", "X", "exactly", headrooms.value[0][fs_idx], -fs_power_total.value[0][fs_idx], fs_id=fs_id)
-                self._pwr_assert(True, "headroom", "Y", "exactly", headrooms.value[1][fs_idx], -fs_power_total.value[1][fs_idx], fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "X", "exactly", headrooms[0][fs_idx], -fs_power_total[0][fs_idx] - fs_offset, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "Y", "exactly", headrooms[1][fs_idx], -fs_power_total[1][fs_idx] - fs_offset, fs_id=fs_id)
 
     def test_power_meter_polling_with_gain_results_in_averaged_backed_out_values_success(
         self,
@@ -1374,50 +1378,52 @@ class TestVCCAllBandsController:
             )
             time.sleep(8)
 
-            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1")
-            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2")
-            fs_power_total = vcc_all_bands_device.read_attribute("vccPower")
-            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower")
-            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower")
-            headrooms = vcc_all_bands_device.read_attribute("headrooms")
+            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1").value
+            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2").value
+            fs_power_total = vcc_all_bands_device.read_attribute("vccPower").value
+            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower").value
+            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower").value
+            headrooms = vcc_all_bands_device.read_attribute("headrooms").value
+            wb_offset = vcc_all_bands_device.read_attribute("wbDbOffset").value
+            fs_offset = vcc_all_bands_device.read_attribute("fsDbOffset").value
 
-            self._pwr_assert(False, "off", "X", "between", wb_power1.value[0][0], PWR_0_4_DB, PWR_0_5_DB)
-            self._pwr_assert(False, "on", "X", "between", wb_power1.value[0][1], PWR_0_5_DB, PWR_0_7_DB)
-            self._pwr_assert(False, "total", "X", "between", wb_power1.value[0][2], PWR_0_5_DB, PWR_0_9_DB)
-            self._pwr_assert(False, "off", "Y", "between", wb_power1.value[1][0], PWR_0_3_DB, PWR_0_5_DB)
-            self._pwr_assert(False, "on", "Y", "between", wb_power1.value[1][1], PWR_0_5_DB, PWR_0_6_DB)
-            self._pwr_assert(False, "total", "Y", "between", wb_power1.value[1][2], PWR_0_5_DB, PWR_0_8_DB)
+            self._pwr_assert(False, "off", "X", "between", wb_power1[0][0], PWR_0_4_DB, PWR_0_5_DB, wb_offset)
+            self._pwr_assert(False, "on", "X", "between", wb_power1[0][1], PWR_0_5_DB, PWR_0_7_DB, wb_offset)
+            self._pwr_assert(False, "total", "X", "between", wb_power1[0][2], PWR_0_5_DB, PWR_0_9_DB, wb_offset)
+            self._pwr_assert(False, "off", "Y", "between", wb_power1[1][0], PWR_0_3_DB, PWR_0_5_DB, wb_offset)
+            self._pwr_assert(False, "on", "Y", "between", wb_power1[1][1], PWR_0_5_DB, PWR_0_6_DB, wb_offset)
+            self._pwr_assert(False, "total", "Y", "between", wb_power1[1][2], PWR_0_5_DB, PWR_0_8_DB, wb_offset)
 
-            self._pwr_assert(False, "off", "X", "exactly", wb_power2.value[0][0], 0.0)
-            self._pwr_assert(False, "on", "X", "exactly", wb_power2.value[0][1], 0.0)
-            self._pwr_assert(False, "total", "X", "exactly", wb_power2.value[0][2], 0.0)
-            self._pwr_assert(False, "off", "Y", "exactly", wb_power2.value[1][0], 0.0)
-            self._pwr_assert(False, "on", "Y", "exactly", wb_power2.value[1][1], 0.0)
-            self._pwr_assert(False, "total", "Y", "exactly", wb_power2.value[1][2], 0.0)
+            self._pwr_assert(False, "off", "X", "exactly", wb_power2[0][0], nan)
+            self._pwr_assert(False, "on", "X", "exactly", wb_power2[0][1], nan)
+            self._pwr_assert(False, "total", "X", "exactly", wb_power2[0][2], nan)
+            self._pwr_assert(False, "off", "Y", "exactly", wb_power2[1][0], nan)
+            self._pwr_assert(False, "on", "Y", "exactly", wb_power2[1][1], nan)
+            self._pwr_assert(False, "total", "Y", "exactly", wb_power2[1][2], nan)
 
             for fs_id in range(9, 14):
-                fs_idx = fs_id - 1
-                self._pwr_assert(True, "off", "X", "between", fs_power_off.value[0][fs_idx], PWR_0_4_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "on", "X", "between", fs_power_on.value[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_7_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "total", "X", "between", fs_power_total.value[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_9_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "off", "Y", "between", fs_power_off.value[1][fs_idx], PWR_0_3_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "on", "Y", "between", fs_power_on.value[1][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_6_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "total", "Y", "between", fs_power_total.value[1][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_8_BO_0_7_DB, fs_id)
+                fs_idx = fs_id - 9
+                self._pwr_assert(True, "off", "X", "between", fs_power_off[0][fs_idx], PWR_0_4_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "on", "X", "between", fs_power_on[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_7_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "total", "X", "between", fs_power_total[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_9_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "off", "Y", "between", fs_power_off[1][fs_idx], PWR_0_3_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "on", "Y", "between", fs_power_on[1][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_6_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "total", "Y", "between", fs_power_total[1][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_8_BO_0_7_DB, fs_offset, fs_id)
 
-                self._pwr_assert(True, "headroom", "X", "between", headrooms.value[0][fs_idx], -PWR_0_9_DB, -PWR_0_5_DB, fs_id=fs_id)
-                self._pwr_assert(True, "headroom", "Y", "between", headrooms.value[1][fs_idx], -PWR_0_8_DB, -PWR_0_5_DB, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "X", "between", headrooms[0][fs_idx], -PWR_0_9_DB, -PWR_0_5_DB, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "Y", "between", headrooms[1][fs_idx], -PWR_0_8_DB, -PWR_0_5_DB, fs_id=fs_id)
 
             for fs_id in range(14, 17):
-                fs_idx = fs_id - 1
-                self._pwr_assert(True, "off", "X", "oneof", fs_power_off.value[0][fs_idx], PWR_0_4_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "on", "X", "oneof", fs_power_on.value[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_7_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "total", "X", "oneof", fs_power_total.value[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_9_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "off", "Y", "oneof", fs_power_off.value[1][fs_idx], PWR_0_3_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "on", "Y", "oneof", fs_power_on.value[1][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_6_BO_0_7_DB, fs_id)
-                self._pwr_assert(True, "total", "Y", "oneof", fs_power_total.value[1][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_8_BO_0_7_DB, fs_id)
+                fs_idx = fs_id - 9
+                self._pwr_assert(True, "off", "X", "oneof", fs_power_off[0][fs_idx], PWR_0_4_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "on", "X", "oneof", fs_power_on[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_7_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "total", "X", "oneof", fs_power_total[0][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_9_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "off", "Y", "oneof", fs_power_off[1][fs_idx], PWR_0_3_BO_0_7_DB, PWR_0_5_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "on", "Y", "oneof", fs_power_on[1][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_6_BO_0_7_DB, fs_offset, fs_id)
+                self._pwr_assert(True, "total", "Y", "oneof", fs_power_total[1][fs_idx], PWR_0_5_BO_0_7_DB, PWR_0_8_BO_0_7_DB, fs_offset, fs_id)
 
-                self._pwr_assert(True, "headroom", "X", "oneof", headrooms.value[0][fs_idx], -PWR_0_9_DB, -PWR_0_5_DB, fs_id=fs_id)
-                self._pwr_assert(True, "headroom", "Y", "oneof", headrooms.value[1][fs_idx], -PWR_0_8_DB, -PWR_0_5_DB, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "X", "oneof", headrooms[0][fs_idx], -PWR_0_9_DB, -PWR_0_5_DB, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "Y", "oneof", headrooms[1][fs_idx], -PWR_0_8_DB, -PWR_0_5_DB, fs_id=fs_id)
 
     def test_power_meter_polling_no_accumulation_if_no_measurements(
         self,
@@ -1428,6 +1434,7 @@ class TestVCCAllBandsController:
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VccControllerGRPCClientSim.read_power",
             return_value=None,
         ):
+            # band 5
             self.run_configure_scan(vcc_all_bands_device, config_file_path="tests/test_data/command_inputs/configure_scan_pwr_nogain.json")
             DeviceTestUtils.assert_lrc_completed(
                 vcc_all_bands_device,
@@ -1438,32 +1445,175 @@ class TestVCCAllBandsController:
             )
             time.sleep(4)
 
-            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1")
-            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2")
-            fs_power_total = vcc_all_bands_device.read_attribute("vccPower")
-            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower")
-            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower")
-            headrooms = vcc_all_bands_device.read_attribute("headrooms")
+            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1").value
+            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2").value
+            fs_power_total = vcc_all_bands_device.read_attribute("vccPower").value
+            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower").value
+            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower").value
+            headrooms = vcc_all_bands_device.read_attribute("headrooms").value
 
             for wb_power in (wb_power1, wb_power2):
-                self._pwr_assert(False, "off", "X", "exactly", wb_power.value[0][0], 0.0)
-                self._pwr_assert(False, "on", "X", "exactly", wb_power.value[0][1], 0.0)
-                self._pwr_assert(False, "total", "X", "exactly", wb_power.value[0][2], 0.0)
-                self._pwr_assert(False, "off", "Y", "exactly", wb_power.value[1][0], 0.0)
-                self._pwr_assert(False, "on", "Y", "exactly", wb_power.value[1][1], 0.0)
-                self._pwr_assert(False, "total", "Y", "exactly", wb_power.value[1][2], 0.0)
+                self._pwr_assert(False, "off", "X", "exactly", wb_power[0][0], nan)
+                self._pwr_assert(False, "on", "X", "exactly", wb_power[0][1], nan)
+                self._pwr_assert(False, "total", "X", "exactly", wb_power[0][2], nan)
+                self._pwr_assert(False, "off", "Y", "exactly", wb_power[1][0], nan)
+                self._pwr_assert(False, "on", "Y", "exactly", wb_power[1][1], nan)
+                self._pwr_assert(False, "total", "Y", "exactly", wb_power[1][2], nan)
+
+            assert len(fs_power_off[0]) == 0
+            assert len(fs_power_on[0]) == 0
+            assert len(fs_power_total[0]) == 0
+            assert len(headrooms[0]) == 0
+            assert len(headrooms[1]) == 0
+
+    @pytest.mark.xdist_group("long7")
+    def test_power_meter_polling_all_nan_results_in_nan(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        with mock.patch(
+            "ska_mid_cbf_fhs_common.WidebandPowerMeterSimulator.status",
+            return_value={
+                "timestamp": 0,
+                "avg_power_pol_x": nan,
+                "avg_power_pol_y": nan,
+                "nd_on_power_pol_x": nan,
+                "nd_on_power_pol_y": nan,
+                "nd_off_power_pol_x": nan,
+                "nd_off_power_pol_y": nan,
+                "nd_trn_power_pol_x": nan,
+                "nd_trn_power_pol_y": nan,
+                "flag": False,
+                "overflow": 0,
+                "measured_sample_fraction": 0.5,
+                "flagged_sample_fraction": 0.0,
+            },
+            create=True,
+        ):
+            # band 5
+            self.run_configure_scan(vcc_all_bands_device, config_file_path="tests/test_data/command_inputs/configure_scan_pwr_nogain.json")
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "ConfigureScan",
+                passing_result_codes=[ResultCode.OK],
+            )
+            time.sleep(4)
+
+            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1").value
+            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2").value
+            fs_power_total = vcc_all_bands_device.read_attribute("vccPower").value
+            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower").value
+            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower").value
+            headrooms = vcc_all_bands_device.read_attribute("headrooms").value
+
+            for wb_power in (wb_power1, wb_power2):
+                self._pwr_assert(False, "off", "X", "exactly", wb_power[0][0], nan)
+                self._pwr_assert(False, "on", "X", "exactly", wb_power[0][1], nan)
+                self._pwr_assert(False, "total", "X", "exactly", wb_power[0][2], nan)
+                self._pwr_assert(False, "off", "Y", "exactly", wb_power[1][0], nan)
+                self._pwr_assert(False, "on", "Y", "exactly", wb_power[1][1], nan)
+                self._pwr_assert(False, "total", "Y", "exactly", wb_power[1][2], nan)
 
             for fs_id in range(1, 9):
                 fs_idx = fs_id - 1
-                self._pwr_assert(True, "off", "X", "exactly", fs_power_off.value[0][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "on", "X", "exactly", fs_power_on.value[0][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "total", "X", "exactly", fs_power_total.value[0][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "off", "Y", "exactly", fs_power_off.value[1][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "on", "Y", "exactly", fs_power_on.value[1][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "total", "Y", "exactly", fs_power_total.value[1][fs_idx], 0.0, fs_id=fs_id)
+                self._pwr_assert(True, "off", "X", "exactly", fs_power_off[0][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "on", "X", "exactly", fs_power_on[0][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "total", "X", "exactly", fs_power_total[0][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "off", "Y", "exactly", fs_power_off[1][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "on", "Y", "exactly", fs_power_on[1][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "total", "Y", "exactly", fs_power_total[1][fs_idx], nan, fs_id=fs_id)
 
-                self._pwr_assert(True, "headroom", "X", "exactly", headrooms.value[0][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "headroom", "Y", "exactly", headrooms.value[1][fs_idx], 0.0, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "X", "exactly", headrooms[0][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "Y", "exactly", headrooms[1][fs_idx], nan, fs_id=fs_id)
+
+    @pytest.mark.xdist_group("long7")
+    def test_power_meter_polling_partial_nan_results_in_nan(
+        self,
+        vcc_all_bands_device: tango.DeviceProxy,
+        vcc_all_bands_event_tracer: TangoEventTracer,
+    ):
+        def mock_status(slf, clear: bool = False):
+            if getattr(slf, "iter", 0) == 0:
+                setattr(slf, "iter", 1)
+                return {
+                    "timestamp": 0,
+                    "avg_power_pol_x": nan,
+                    "avg_power_pol_y": nan,
+                    "nd_on_power_pol_x": nan,
+                    "nd_on_power_pol_y": nan,
+                    "nd_off_power_pol_x": nan,
+                    "nd_off_power_pol_y": nan,
+                    "nd_trn_power_pol_x": nan,
+                    "nd_trn_power_pol_y": nan,
+                    "flag": False,
+                    "overflow": 0,
+                    "measured_sample_fraction": 0.5,
+                    "flagged_sample_fraction": 0.0,
+                }
+            else:
+                setattr(slf, "iter", 0)
+                return {
+                    "timestamp": 0,
+                    "avg_power_pol_x": 0.5,
+                    "avg_power_pol_y": 0.5,
+                    "nd_on_power_pol_x": 0.5,
+                    "nd_on_power_pol_y": 0.5,
+                    "nd_off_power_pol_x": 0.5,
+                    "nd_off_power_pol_y": 0.5,
+                    "nd_trn_power_pol_x": 0.5,
+                    "nd_trn_power_pol_y": 0.5,
+                    "flag": False,
+                    "overflow": 0,
+                    "measured_sample_fraction": 0.5,
+                    "flagged_sample_fraction": 0.0,
+                }
+
+        with mock.patch(
+            "ska_mid_cbf_fhs_common.WidebandPowerMeterSimulator.status",
+            side_effect=mock_status,
+            autospec=True,
+            create=True,
+        ):
+            # band 5
+            self.run_configure_scan(vcc_all_bands_device, config_file_path="tests/test_data/command_inputs/configure_scan_pwr_nogain.json")
+            DeviceTestUtils.assert_lrc_completed(
+                vcc_all_bands_device,
+                vcc_all_bands_event_tracer,
+                EVENT_TIMEOUT,
+                "ConfigureScan",
+                passing_result_codes=[ResultCode.OK],
+            )
+            time.sleep(4)
+
+            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1").value
+            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2").value
+            fs_power_total = vcc_all_bands_device.read_attribute("vccPower").value
+            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower").value
+            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower").value
+            headrooms = vcc_all_bands_device.read_attribute("headrooms").value
+
+            for wb_power in (wb_power1, wb_power2):
+                self._pwr_assert(False, "off", "X", "exactly", wb_power[0][0], nan)
+                self._pwr_assert(False, "on", "X", "exactly", wb_power[0][1], nan)
+                self._pwr_assert(False, "total", "X", "exactly", wb_power[0][2], nan)
+                self._pwr_assert(False, "off", "Y", "exactly", wb_power[1][0], nan)
+                self._pwr_assert(False, "on", "Y", "exactly", wb_power[1][1], nan)
+                self._pwr_assert(False, "total", "Y", "exactly", wb_power[1][2], nan)
+
+            for fs_id in range(1, 9):
+                fs_idx = fs_id - 1
+                self._pwr_assert(True, "off", "X", "exactly", fs_power_off[0][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "on", "X", "exactly", fs_power_on[0][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "total", "X", "exactly", fs_power_total[0][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "off", "Y", "exactly", fs_power_off[1][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "on", "Y", "exactly", fs_power_on[1][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "total", "Y", "exactly", fs_power_total[1][fs_idx], nan, fs_id=fs_id)
+
+                self._pwr_assert(True, "headroom", "X", "exactly", headrooms[0][fs_idx], nan, fs_id=fs_id)
+                self._pwr_assert(True, "headroom", "Y", "exactly", headrooms[1][fs_idx], nan, fs_id=fs_id)
 
     def test_power_meter_polling_exception(
         self,
@@ -1479,6 +1629,7 @@ class TestVCCAllBandsController:
                 "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager.log_exception",
             ) as mock_log_exc,
         ):
+            # band 5
             self.run_configure_scan(vcc_all_bands_device, config_file_path="tests/test_data/command_inputs/configure_scan_pwr_nogain.json")
             DeviceTestUtils.assert_lrc_completed(
                 vcc_all_bands_device,
@@ -1491,32 +1642,36 @@ class TestVCCAllBandsController:
 
             mock_log_exc.assert_called()
 
-            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1")
-            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2")
-            fs_power_total = vcc_all_bands_device.read_attribute("vccPower")
-            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower")
-            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower")
-            headrooms = vcc_all_bands_device.read_attribute("headrooms")
+            wb_power1 = vcc_all_bands_device.read_attribute("widebandPower1").value
+            wb_power2 = vcc_all_bands_device.read_attribute("widebandPower2").value
+            fs_power_total = vcc_all_bands_device.read_attribute("vccPower").value
+            fs_power_on = vcc_all_bands_device.read_attribute("ndOnPower").value
+            fs_power_off = vcc_all_bands_device.read_attribute("ndOffPower").value
+            headrooms = vcc_all_bands_device.read_attribute("headrooms").value
 
             for wb_power in (wb_power1, wb_power2):
-                self._pwr_assert(False, "off", "X", "exactly", wb_power.value[0][0], 0.0)
-                self._pwr_assert(False, "on", "X", "exactly", wb_power.value[0][1], 0.0)
-                self._pwr_assert(False, "total", "X", "exactly", wb_power.value[0][2], 0.0)
-                self._pwr_assert(False, "off", "Y", "exactly", wb_power.value[1][0], 0.0)
-                self._pwr_assert(False, "on", "Y", "exactly", wb_power.value[1][1], 0.0)
-                self._pwr_assert(False, "total", "Y", "exactly", wb_power.value[1][2], 0.0)
+                self._pwr_assert(False, "off", "X", "exactly", wb_power[0][0], nan)
+                self._pwr_assert(False, "on", "X", "exactly", wb_power[0][1], nan)
+                self._pwr_assert(False, "total", "X", "exactly", wb_power[0][2], nan)
+                self._pwr_assert(False, "off", "Y", "exactly", wb_power[1][0], nan)
+                self._pwr_assert(False, "on", "Y", "exactly", wb_power[1][1], nan)
+                self._pwr_assert(False, "total", "Y", "exactly", wb_power[1][2], nan)
 
-            for fs_id in range(1, 9):
-                fs_idx = fs_id - 1
-                self._pwr_assert(True, "off", "X", "exactly", fs_power_off.value[0][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "on", "X", "exactly", fs_power_on.value[0][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "total", "X", "exactly", fs_power_total.value[0][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "off", "Y", "exactly", fs_power_off.value[1][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "on", "Y", "exactly", fs_power_on.value[1][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "total", "Y", "exactly", fs_power_total.value[1][fs_idx], 0.0, fs_id=fs_id)
+            assert len(fs_power_off[0]) == 0
+            assert len(fs_power_on[0]) == 0
+            assert len(fs_power_total[0]) == 0
+            assert len(headrooms[0]) == 0
+            assert len(headrooms[1]) == 0
 
-                self._pwr_assert(True, "headroom", "X", "exactly", headrooms.value[0][fs_idx], 0.0, fs_id=fs_id)
-                self._pwr_assert(True, "headroom", "Y", "exactly", headrooms.value[1][fs_idx], 0.0, fs_id=fs_id)
+    def test_wideband_power_default_attributes(self, vcc_all_bands_device: tango.DeviceProxy):
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager.current_power",
+            new_callable=mock.PropertyMock,
+            return_value={},
+            create=True,
+        ):
+            assert isnan(vcc_all_bands_device.read_attribute("widebandPower1").value[0][0])
+            assert isnan(vcc_all_bands_device.read_attribute("widebandPower2").value[0][0])
 
     def test_read_emulated_power_ok(self, mock_component_manager: VCCAllBandsComponentManager, logger: logging.Logger):
         emu_sim = WidebandPowerMeterSimulator("null", logger)
@@ -1578,10 +1733,13 @@ class TestVCCAllBandsController:
         result: FloatLike,
         exp_bound1: FloatLike,
         exp_bound2: FloatLike | None = None,
+        offset: FloatLike = 0.0,
         fs_id: int = 1,
     ):
         if expectation_type != "exactly" and exp_bound2 is None:
             pytest.fail(f"Failed to construct power assertion: no second bound provided for expectation type `{expectation_type}`")
+        if not isnan(result):
+            result = result + offset
         exp_lower, exp_upper = (exp_bound1, exp_bound2) if exp_bound2 is not None and exp_bound2 > exp_bound1 else (exp_bound2, exp_bound1)
         meter_str = f"FS {fs_id}" if is_fs else "WB"
         type_str = "TOTAL power" if pwr_type == "total" else "ND-ON power" if pwr_type == "on" else "ND-OFF power" if pwr_type == "off" else "HEADROOM"
@@ -1594,4 +1752,7 @@ class TestVCCAllBandsController:
                     f"{base_msg} one of: {round(exp_lower, 8)}, {round(exp_upper, 8)}"
                 )
             case _:
-                assert result == pytest.approx(exp_bound1), f"{base_msg}: {round(exp_lower, 8)}"
+                if isnan(exp_bound1):
+                    assert isnan(result), f"{base_msg}: {exp_bound1}"
+                else:
+                    assert result == pytest.approx(exp_bound1), f"{base_msg}: {round(exp_bound1, 8)}"
