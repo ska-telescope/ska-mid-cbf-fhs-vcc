@@ -569,7 +569,7 @@ class TestWidebandInputBuffer:
 
             health_state = wideband_input_buffer.get_health_state()
             assert health_state is HealthState.FAILED
-            mock_sim_clear_faults.assert_called_once()
+            mock_sim_clear_faults.assert_called()
 
             stage = 3
             time.sleep(1.5)

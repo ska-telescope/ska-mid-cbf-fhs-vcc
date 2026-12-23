@@ -216,9 +216,10 @@ class WidebandInputBufferManager(ClearFaultsIPBlockManagerMixin, BaseMonitoringI
                     self.log_info(f"WIB is unexpectedly no longer in running state: status={status.to_json()}")
                 elif status.buffer_overflow or status.link_failure:
                     self.log_warning(
-                        "WIB is in running state but one or more fault flags is set: "
-                        f"buffer_overflow={status.buffer_overflow}, link_failure={status.link_failure}"
+                        "WIB was in running state but one or more fault flags was set: "
+                        f"buffer_overflow={status.buffer_overflow}, link_failure={status.link_failure}. "
                     )
+                    self.clear_faults()
 
         if ok:
             return ComponentStatus(health_state=HealthState.OK)
