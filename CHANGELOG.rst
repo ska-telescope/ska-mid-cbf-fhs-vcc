@@ -20,7 +20,11 @@ This project adheres to `Semantic Versioning <http://semver.org/>`_.
     If it returns to ``True`` for three polls in a row, move the component status back to ``HealthState.OK``
     and call ``clear_faults()`` to reset the ``link_failure``/ ``buffer_overflow`` sticky bits on the IP block.
   * Each time the Bit Error Rate is calculated, call ``clear_fault_counters()`` to reset the packet drop/error counters on the IP block.
-  * Minor naming updates as required to support ska-mid-cbf-fhs-common version 0.11.0.
+
+* Update the VCC BITE manager to interface with the Packet Error Injector driver,
+  and add the new ``VCCBiteInjectPacketError`` fast command such that it can be stimulated on demand via Tango.
+* Various naming and formatting updates to VCC BITE component classes and variables, for clarity and consistency.
+* Additional naming updates as required to support ska-mid-cbf-fhs-common version 0.11.0.
 
 0.8.2
 *****

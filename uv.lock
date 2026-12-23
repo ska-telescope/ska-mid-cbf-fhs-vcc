@@ -1412,7 +1412,7 @@ wheels = [
 
 [[package]]
 name = "ska-mid-cbf-fhs-common"
-version = "0.11.0+dev.c26855055"
+version = "0.11.0+dev.c1f960b0f"
 source = { registry = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/simple" }
 dependencies = [
     { name = "mpmath" },
@@ -1427,9 +1427,9 @@ dependencies = [
     { name = "ska-tango-testing" },
     { name = "tenacity" },
 ]
-sdist = { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/a3ea96b6ce901a017ad41434d0b2fa006ef4b7b4b133de2222588edc48f830d7/ska_mid_cbf_fhs_common-0.11.0+dev.c26855055.tar.gz", hash = "sha256:a3ea96b6ce901a017ad41434d0b2fa006ef4b7b4b133de2222588edc48f830d7" }
+sdist = { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/8c7e54ccffc68dcadbb266dee7de9ecf13c1a805a477d70a2862ba1410a56ee5/ska_mid_cbf_fhs_common-0.11.0+dev.c1f960b0f.tar.gz", hash = "sha256:8c7e54ccffc68dcadbb266dee7de9ecf13c1a805a477d70a2862ba1410a56ee5" }
 wheels = [
-    { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/10f32138997bbbeeb452c736e9df4c5b37f2b530e9bba5f90f11ba503959826c/ska_mid_cbf_fhs_common-0.11.0+dev.c26855055-py3-none-any.whl", hash = "sha256:10f32138997bbbeeb452c736e9df4c5b37f2b530e9bba5f90f11ba503959826c" },
+    { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/2d87ead629ce2ad991c6b68e6b661903e12fc682b47262ab762194c99935af4b/ska_mid_cbf_fhs_common-0.11.0+dev.c1f960b0f-py3-none-any.whl", hash = "sha256:2d87ead629ce2ad991c6b68e6b661903e12fc682b47262ab762194c99935af4b" },
 ]
 
 [[package]]
@@ -1480,8 +1480,8 @@ requires-dist = [
     { name = "protobuf", specifier = ">=7.36.2,<8.0.0" },
     { name = "pydantic", specifier = ">=2.14.3,<3" },
     { name = "ska-mid-cbf-common", specifier = "==0.2.14", index = "https://artefact.skao.int/repository/pypi-internal/simple" },
-    { name = "ska-mid-cbf-fhs-common", specifier = "==0.11.0+dev.c26855055", index = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/simple" },
-    { name = "ska-mid-cbf-fhs-vcc-grpc-controller", specifier = "==0.2.0+dev.c0e5e32ca", index = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/simple" },
+    { name = "ska-mid-cbf-fhs-common", specifier = "==0.11.0+dev.c1f960b0f", index = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/simple" },
+    { name = "ska-mid-cbf-fhs-vcc-grpc-controller", specifier = "==0.2.0+dev.c02dc101d", index = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/simple" },
     { name = "ska-tango-testing", specifier = "==0.10.0" },
 ]
 
@@ -1510,7 +1510,7 @@ docs = [
 
 [[package]]
 name = "ska-mid-cbf-fhs-vcc-grpc-controller"
-version = "0.2.0+dev.c0e5e32ca"
+version = "0.2.0+dev.c02dc101d"
 source = { registry = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/simple" }
 dependencies = [
     { name = "dataclasses-json" },
@@ -1526,9 +1526,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/files/b4f71d84e6ca7f10bbb21350e7ed39301acab8cf5a48902971748ab114190614/ska_mid_cbf_fhs_vcc_grpc_controller-0.2.0+dev.c0e5e32ca.tar.gz", hash = "sha256:b4f71d84e6ca7f10bbb21350e7ed39301acab8cf5a48902971748ab114190614" }
+sdist = { url = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/files/2330e71cb9e6df8b6d08fd3711519f35b87b76d75584c7ef384d7c7456c376e9/ska_mid_cbf_fhs_vcc_grpc_controller-0.2.0+dev.c02dc101d.tar.gz", hash = "sha256:2330e71cb9e6df8b6d08fd3711519f35b87b76d75584c7ef384d7c7456c376e9" }
 wheels = [
-    { url = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/files/1845ccb1c1f0cfda551fb429944e4fafb22db57ab2b3fb954ffc1bf9dc482777/ska_mid_cbf_fhs_vcc_grpc_controller-0.2.0+dev.c0e5e32ca-py3-none-any.whl", hash = "sha256:1845ccb1c1f0cfda551fb429944e4fafb22db57ab2b3fb954ffc1bf9dc482777" },
+    { url = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/files/96532d10cf431da4060b038c7d2d3889d8c6869dda749e0364ae1f062eead8c0/ska_mid_cbf_fhs_vcc_grpc_controller-0.2.0+dev.c02dc101d-py3-none-any.whl", hash = "sha256:96532d10cf431da4060b038c7d2d3889d8c6869dda749e0364ae1f062eead8c0" },
 ]
 
 [[package]]

@@ -3,12 +3,12 @@ from __future__ import annotations
 from ska_mid_cbf_fhs_common import SimulatorApi
 
 __all__ = [
-    "GaussianNoiseDriverSimulator",
-    "NoiseDiodeSimulator",
-    "PolarizationCouplerSimulator",
-    "SPFRxPacketizerSimulator",
+    "VCCBiteControlSimulator",
+    "VCCBiteGaussianNoiseGeneratorSimulator",
     "VCCBiteManagerSimulator",
-    "VCCBiteSimulator",
+    "VCCBiteNoiseDiodeSimulator",
+    "VCCBitePolarizationCouplerSimulator",
+    "VCCBiteSPFRxPacketizerSimulator",
     "VCCBiteToneGenSimulator",
     "VCCSourceSelectSimulator",
 ]
@@ -22,7 +22,7 @@ class VCCSourceSelectSimulator(SimulatorApi):
         }
 
 
-class VCCBiteSimulator(SimulatorApi):
+class VCCBiteControlSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "band": 1,
@@ -42,7 +42,7 @@ class VCCBiteToneGenSimulator(SimulatorApi):
         }
 
 
-class GaussianNoiseDriverSimulator(SimulatorApi):
+class VCCBiteGaussianNoiseGeneratorSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "seed": 0,
@@ -51,7 +51,7 @@ class GaussianNoiseDriverSimulator(SimulatorApi):
         }
 
 
-class NoiseDiodeSimulator(SimulatorApi):
+class VCCBiteNoiseDiodeSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "sample_rate": 0,
@@ -61,7 +61,7 @@ class NoiseDiodeSimulator(SimulatorApi):
         }
 
 
-class PolarizationCouplerSimulator(SimulatorApi):
+class VCCBitePolarizationCouplerSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "correlation_coefficient": 0.0,
@@ -69,7 +69,7 @@ class PolarizationCouplerSimulator(SimulatorApi):
         }
 
 
-class SPFRxPacketizerSimulator(SimulatorApi):
+class VCCBiteSPFRxPacketizerSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "running": False,
@@ -85,6 +85,9 @@ class SPFRxPacketizerSimulator(SimulatorApi):
             "noise_diode_rising_holdoff": 0.0,
             "noise_diode_rising_holdoff_b": 0.0,
         }
+
+
+class VCCBitePacketErrorInjectorSimulator(SimulatorApi): ...
 
 
 class VCCBiteManagerSimulator(SimulatorApi):

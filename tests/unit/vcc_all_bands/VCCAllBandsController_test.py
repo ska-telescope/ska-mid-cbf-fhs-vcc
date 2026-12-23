@@ -38,6 +38,7 @@ from tango import DevState
 from ska_mid_cbf_fhs_vcc.helpers.frequency_band_enums import VCCBandGroup
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager import VCCAllBandsComponentManager
 from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_device import VCCAllBandsController
+from ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager import VCCBitePacketErrorInjectorStimulus
 
 EVENT_TIMEOUT = 30
 
@@ -71,9 +72,7 @@ def event_timeout() -> int:
 
 
 @pytest.fixture(name="vcc_all_bands_device")
-def vcc_all_bands_device_fixture(
-    test_context: TangoTestHarnessContext,
-) -> tango.DeviceProxy:
+def vcc_all_bands_device_fixture(test_context: TangoTestHarnessContext) -> tango.DeviceProxy:
     """Fixture that returns the device under test.
 
     Args:
@@ -86,9 +85,7 @@ def vcc_all_bands_device_fixture(
 
 
 @pytest.fixture(name="vcc_all_bands_event_tracer", autouse=True)
-def vcc_all_bands_tango_event_tracer(
-    vcc_all_bands_device: tango.DeviceProxy,
-) -> Generator[TangoEventTracer]:
+def vcc_all_bands_tango_event_tracer(vcc_all_bands_device: tango.DeviceProxy) -> Generator[TangoEventTracer]:
     """Fixture that returns a TangoEventTracer for pertinent devices.
     Takes as parameter all required device proxy fixtures for this test module.
 
@@ -218,11 +215,7 @@ class TestVCCAllBandsController:
             config_str = config_file.read()
         vcc_all_bands_device.command_inout("DeconfigureVCCBite", config_str)
 
-    def run_configure_scan_assert_configured_state(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def run_configure_scan_assert_configured_state(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_scan(vcc_all_bands_device)
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -308,11 +301,7 @@ class TestVCCAllBandsController:
     def test_admin_mode_online(self, vcc_all_bands_device: tango.DeviceProxy):
         assert vcc_all_bands_device.adminMode == AdminMode.ONLINE
 
-    def test_configure_scan(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_scan(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         assert vcc_all_bands_device.read_attribute("bitErrorRate").value >= 0
         assert len(vcc_all_bands_device.read_attribute("vlanLookup").value) > 0
@@ -322,11 +311,7 @@ class TestVCCAllBandsController:
         assert json.loads(vcc_all_bands_device.read_attribute("hrMetadata").value[0]).get("fs_id", None) == 9
         assert datetime.datetime.fromisoformat(vcc_all_bands_device.read_attribute("hrTimestamp").value) <= datetime.datetime.now()
 
-    def test_configure_scan_validation_failure(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_scan_validation_failure(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_scan(vcc_all_bands_device, "tests/test_data/command_inputs/configure_scan_invalid.json")
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -336,11 +321,7 @@ class TestVCCAllBandsController:
             passing_result_codes=[ResultCode.REJECTED],
         )
 
-    def test_configure_scan_unsupported_band(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_scan_unsupported_band(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_scan(vcc_all_bands_device, "tests/test_data/command_inputs/configure_scan_unsupported_band.json")
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -350,11 +331,7 @@ class TestVCCAllBandsController:
             passing_result_codes=[ResultCode.FAILED],
         )
 
-    def test_configure_scan_wrong_num_gains(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_scan_wrong_num_gains(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_scan(vcc_all_bands_device, "tests/test_data/command_inputs/configure_scan_wrong_num_gains.json")
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -364,11 +341,7 @@ class TestVCCAllBandsController:
             passing_result_codes=[ResultCode.FAILED],
         )
 
-    def test_configure_scan_unexpected_exception(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_scan_unexpected_exception(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._stop_power_meter_polling",
             side_effect=Exception("mock_error"),
@@ -395,11 +368,7 @@ class TestVCCAllBandsController:
         ],
     )
     def test_configure_scan_ip_block_configure_failed(
-        self,
-        patch_class: str,
-        side_effect: Iterable[Any],
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
+        self, patch_class: str, side_effect: Iterable[Any], vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer
     ):
         with mock.patch(
             f"{patch_class}.configure",
@@ -414,11 +383,7 @@ class TestVCCAllBandsController:
                 passing_result_codes=[ResultCode.FAILED],
             )
 
-    def test_configure_scan_wib_restart_failed(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_scan_wib_restart_failed(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         with (
             mock.patch(
                 "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferManager.stop",
@@ -440,11 +405,7 @@ class TestVCCAllBandsController:
                 passing_result_codes=[ResultCode.FAILED],
             )
 
-    def test_configure_scan_invalid_vlan(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_scan_invalid_vlan(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager.vlan_lookup",
             new_callable=mock.PropertyMock,
@@ -460,11 +421,7 @@ class TestVCCAllBandsController:
                 passing_result_codes=[ResultCode.FAILED],
             )
 
-    def test_configure_scan_missing_vlan(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_scan_missing_vlan(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager.vlan_lookup",
             new_callable=mock.PropertyMock,
@@ -480,10 +437,7 @@ class TestVCCAllBandsController:
                 passing_result_codes=[ResultCode.FAILED],
             )
 
-    def test_configure_scan_aborted(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-    ):
+    def test_configure_scan_aborted(self, vcc_all_bands_device: tango.DeviceProxy):
         with (
             mock.patch(
                 "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsConfigureScanArgin.from_validated_json",
@@ -497,11 +451,7 @@ class TestVCCAllBandsController:
             time.sleep(1)
             mock_load_argin.assert_not_called()
 
-    def test_go_to_idle(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_go_to_idle(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         self.run_go_to_idle(vcc_all_bands_device)
         DeviceTestUtils.assert_lrc_completed(
@@ -513,11 +463,7 @@ class TestVCCAllBandsController:
         )
         assert vcc_all_bands_device.read_attribute("configurationState").value == FhsState.NOT_CONFIGURED
 
-    def test_go_to_idle_validation_failure(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_go_to_idle_validation_failure(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         self.run_go_to_idle(vcc_all_bands_device, "tests/test_data/command_inputs/go_to_idle_invalid.json")
         DeviceTestUtils.assert_lrc_completed(
@@ -528,11 +474,7 @@ class TestVCCAllBandsController:
             passing_result_codes=[ResultCode.REJECTED],
         )
 
-    def test_go_to_idle_unexpected_exception(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_go_to_idle_unexpected_exception(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._stop_power_meter_polling",
@@ -560,11 +502,7 @@ class TestVCCAllBandsController:
         ],
     )
     def test_go_to_idle_ip_block_deconfigure_failed(
-        self,
-        patch_class: str,
-        side_effect: Iterable[Any],
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
+        self, patch_class: str, side_effect: Iterable[Any], vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer
     ):
         self.run_configure_scan_assert_configured_state(vcc_all_bands_device, vcc_all_bands_event_tracer)
         with mock.patch(
@@ -580,10 +518,7 @@ class TestVCCAllBandsController:
                 passing_result_codes=[ResultCode.FAILED],
             )
 
-    def test_go_to_idle_aborted(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-    ):
+    def test_go_to_idle_aborted(self, vcc_all_bands_device: tango.DeviceProxy):
         with (
             mock.patch(
                 "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsGoToIdleArgin.from_validated_json",
@@ -648,11 +583,7 @@ class TestVCCAllBandsController:
         else:
             assert vcc_all_bands_device.subarrayID == current_subarray
 
-    def test_update_subarray_membership_unexpected_error(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_update_subarray_membership_unexpected_error(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager.subarray_id",
             side_effect=Exception("mock_error"),
@@ -668,11 +599,7 @@ class TestVCCAllBandsController:
                 [ResultCode.FAILED],
             )
 
-    def test_configure_vcc_bite(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_vcc_bite(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_vcc_bite(vcc_all_bands_device)
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -682,11 +609,7 @@ class TestVCCAllBandsController:
             passing_result_codes=[ResultCode.OK],
         )
 
-    def test_configure_vcc_bite_validation_failure(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_vcc_bite_validation_failure(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_configure_vcc_bite(vcc_all_bands_device, "tests/test_data/command_inputs/configure_vcc_bite_invalid.json")
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -696,11 +619,7 @@ class TestVCCAllBandsController:
             passing_result_codes=[ResultCode.REJECTED],
         )
 
-    def test_configure_vcc_bite_unexpected_exception(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_configure_vcc_bite_unexpected_exception(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VCCBiteManager.configure",
             side_effect=Exception("mock_error"),
@@ -714,10 +633,7 @@ class TestVCCAllBandsController:
                 passing_result_codes=[ResultCode.FAILED],
             )
 
-    def test_configure_vcc_bite_aborted(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-    ):
+    def test_configure_vcc_bite_aborted(self, vcc_all_bands_device: tango.DeviceProxy):
         with (
             mock.patch(
                 "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsConfigureVCCBiteArgin.from_validated_json",
@@ -731,11 +647,7 @@ class TestVCCAllBandsController:
             time.sleep(1)
             mock_load_argin.assert_not_called()
 
-    def test_deconfigure_vcc_bite(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_deconfigure_vcc_bite(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.test_configure_vcc_bite(vcc_all_bands_device, vcc_all_bands_event_tracer)
         self.run_deconfigure_vcc_bite(vcc_all_bands_device)
         DeviceTestUtils.assert_lrc_completed(
@@ -746,11 +658,7 @@ class TestVCCAllBandsController:
             passing_result_codes=[ResultCode.OK],
         )
 
-    def test_deconfigure_vcc_bite_validation_failure(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_deconfigure_vcc_bite_validation_failure(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         self.run_deconfigure_vcc_bite(vcc_all_bands_device, "tests/test_data/command_inputs/deconfigure_vcc_bite_invalid.json")
         DeviceTestUtils.assert_lrc_completed(
             vcc_all_bands_device,
@@ -760,11 +668,7 @@ class TestVCCAllBandsController:
             passing_result_codes=[ResultCode.REJECTED],
         )
 
-    def test_deconfigure_vcc_bite_unexpected_exception(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_deconfigure_vcc_bite_unexpected_exception(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VCCBiteManager.deconfigure",
             side_effect=Exception("mock_error"),
@@ -778,10 +682,7 @@ class TestVCCAllBandsController:
                 passing_result_codes=[ResultCode.FAILED],
             )
 
-    def test_deconfigure_vcc_bite_aborted(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-    ):
+    def test_deconfigure_vcc_bite_aborted(self, vcc_all_bands_device: tango.DeviceProxy):
         with (
             mock.patch(
                 "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsDeconfigureVCCBiteArgin.from_validated_json",
@@ -834,11 +735,34 @@ class TestVCCAllBandsController:
             mock_abort_tasks.assert_called()
             assert len(mock_rc.FAILED.mock_calls) >= 1
 
-    def test_teardown(
-        self,
-        vcc_all_bands_device: tango.DeviceProxy,
-        vcc_all_bands_event_tracer: TangoEventTracer,
-    ):
+    def test_inject_packet_error_ok(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
+        stimulus_json = VCCBitePacketErrorInjectorStimulus(error_count=16, inject_flag_err=True).to_json()
+        self.test_configure_vcc_bite(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        [result_code], _ = vcc_all_bands_device.command_inout("VCCBiteInjectPacketError", stimulus_json)
+        assert result_code == ResultCode.OK
+
+    def test_inject_packet_error_bad_input_rejected(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
+        stimulus_json = '{"error_count": -1}'
+        self.test_configure_vcc_bite(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        [result_code], _ = vcc_all_bands_device.command_inout("VCCBiteInjectPacketError", stimulus_json)
+        assert result_code == ResultCode.REJECTED
+
+    def test_inject_packet_error_wrong_data_source_rejected(self, vcc_all_bands_device: tango.DeviceProxy):
+        stimulus_json = VCCBitePacketErrorInjectorStimulus(error_count=16, inject_flag_err=True).to_json()
+        [result_code], _ = vcc_all_bands_device.command_inout("VCCBiteInjectPacketError", stimulus_json)
+        assert result_code == ResultCode.REJECTED
+
+    def test_inject_packet_error_unexpected_exception(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
+        stimulus_json = VCCBitePacketErrorInjectorStimulus(error_count=16, inject_flag_err=True).to_json()
+        self.test_configure_vcc_bite(vcc_all_bands_device, vcc_all_bands_event_tracer)
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager.VCCBiteManager.stimulate_packet_error_injector",
+            side_effect=Exception("mock_error"),
+        ):
+            [result_code], _ = vcc_all_bands_device.command_inout("VCCBiteInjectPacketError", stimulus_json)
+            assert result_code == ResultCode.FAILED
+
+    def test_teardown(self, vcc_all_bands_device: tango.DeviceProxy, vcc_all_bands_event_tracer: TangoEventTracer):
         with mock.patch(
             "ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_component_manager.VCCAllBandsComponentManager._stop_power_meter_polling"
         ) as mock_stop_polling:
