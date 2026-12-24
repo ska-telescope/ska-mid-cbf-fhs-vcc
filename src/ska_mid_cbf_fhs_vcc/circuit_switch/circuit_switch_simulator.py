@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from ska_mid_cbf_fhs_common import BaseSimulatorApi
+from ska_mid_cbf_fhs_common import SimulatorApi
 
 __all__ = ["CircuitSwitchSimulator"]
 
 
-class CircuitSwitchSimulator(BaseSimulatorApi):
+class CircuitSwitchSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "num_inputs": 10,

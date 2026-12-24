@@ -79,7 +79,6 @@ class TestWidebandInputBuffer:
             result = wideband_input_buffer.stop().await_result()
             assert result == 1, f"Expected return code 1, got {result}"
 
-    @pytest.mark.xdist_group("long2")
     def test_stop_failed_emulation_mode(self):
         """Test the stop method of the Wideband Input Buffer."""
         with (
@@ -111,7 +110,6 @@ class TestWidebandInputBuffer:
             result = manager.stop().await_result()
             assert result == 1, f"Expected return code 1, got {result}"
 
-    @pytest.mark.xdist_group("long3")
     def test_register_polling_healthstate_ok(self, wideband_input_buffer: WidebandInputBufferManager):
         with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
             config_json = f.read()
@@ -120,15 +118,14 @@ class TestWidebandInputBuffer:
         wideband_input_buffer.expected_dish_id = "MKT001"
         wideband_input_buffer.start().await_result()
 
-        time.sleep(2)  # wait for polling to run at least once
+        time.sleep(1.5)  # wait for polling to run at least once
 
         health_state = wideband_input_buffer.get_health_state()
 
         wideband_input_buffer.stop().await_result()
 
-        assert health_state.value is HealthState.OK.value
+        assert health_state is HealthState.OK
 
-    @pytest.mark.xdist_group("long1")
     def test_register_polling_healthstate_failed(self, wideband_input_buffer: WidebandInputBufferManager):
         with open("tests/test_data/ip_block_config/wideband_input_buffer_health_failure.json", "r") as f:
             config_json = f.read()
@@ -137,18 +134,18 @@ class TestWidebandInputBuffer:
         wideband_input_buffer.expected_dish_id = "MKT001"
         wideband_input_buffer.start().await_result()
 
-        time.sleep(2)  # wait for polling to run at least once
+        time.sleep(1.5)  # wait for polling to run at least once
 
         health_state = wideband_input_buffer.get_health_state()
 
         wideband_input_buffer.stop().await_result()
 
-        assert health_state.value is HealthState.FAILED.value
+        assert health_state is HealthState.FAILED
 
-    @pytest.mark.xdist_group("long2")
     def test_ber_healthy(self, wideband_input_buffer: WidebandInputBufferManager):
         ok_status = {
             "receive_enable": True,
+            "state_run": True,
             "packet_error": False,
             "packet_drop": False,
             "link_failure": False,
@@ -179,19 +176,19 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
 
-            time.sleep(2)  # wait for polling to run at least once
+            time.sleep(1.5)  # wait for polling to run at least once
 
             health_state = wideband_input_buffer.get_health_state()
 
             wideband_input_buffer.stop().await_result()
 
             assert wideband_input_buffer.bit_error_rate < BER_DEGRADED_THRESHOLD
-            assert health_state.value is HealthState.OK.value
+            assert health_state is HealthState.OK
 
-    @pytest.mark.xdist_group("long3")
     def test_ber_healthy_band5(self, wideband_input_buffer: WidebandInputBufferManager):
         ok_status = {
             "receive_enable": True,
+            "state_run": True,
             "packet_error": False,
             "packet_drop": False,
             "link_failure": False,
@@ -222,19 +219,19 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
 
-            time.sleep(2)  # wait for polling to run at least once
+            time.sleep(1.5)  # wait for polling to run at least once
 
             health_state = wideband_input_buffer.get_health_state()
 
             wideband_input_buffer.stop().await_result()
 
             assert wideband_input_buffer.bit_error_rate < BER_DEGRADED_THRESHOLD
-            assert health_state.value is HealthState.OK.value
+            assert health_state is HealthState.OK
 
-    @pytest.mark.xdist_group("long4")
     def test_ber_degraded(self, wideband_input_buffer: WidebandInputBufferManager):
         bad_status = {
             "receive_enable": True,
+            "state_run": True,
             "packet_error": True,
             "packet_drop": False,
             "link_failure": False,
@@ -266,7 +263,7 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.start().await_result()
             wideband_input_buffer.poll_counter = 29
 
-            time.sleep(2)  # wait for polling to run at least once
+            time.sleep(1.5)  # wait for polling to run at least once
 
             health_state = wideband_input_buffer.get_health_state()
 
@@ -274,12 +271,12 @@ class TestWidebandInputBuffer:
 
             assert wideband_input_buffer.bit_error_rate >= BER_DEGRADED_THRESHOLD
             assert wideband_input_buffer.bit_error_rate < BER_FAILED_THRESHOLD
-            assert health_state.value is HealthState.DEGRADED.value
+            assert health_state is HealthState.DEGRADED
 
-    @pytest.mark.xdist_group("long4")
     def test_ber_failed(self, wideband_input_buffer: WidebandInputBufferManager):
         bad_status = {
             "receive_enable": True,
+            "state_run": True,
             "packet_error": True,
             "packet_drop": False,
             "link_failure": False,
@@ -310,19 +307,20 @@ class TestWidebandInputBuffer:
             wideband_input_buffer.expected_dish_id = "MKT001"
             wideband_input_buffer.start().await_result()
 
-            time.sleep(2)  # wait for polling to run at least once
+            time.sleep(1.5)  # wait for polling to run at least once
 
             health_state = wideband_input_buffer.get_health_state()
 
             wideband_input_buffer.stop().await_result()
 
             assert wideband_input_buffer.bit_error_rate >= BER_FAILED_THRESHOLD
-            assert health_state.value is HealthState.FAILED.value
+            assert health_state is HealthState.FAILED
 
-    def test_determine_ber_status_invalid_band(self, wideband_input_buffer: WidebandInputBufferManager):
+    def test_determine_ber_component_status_invalid_band(self, wideband_input_buffer: WidebandInputBufferManager):
         bad_status = WidebandInputBufferStatus.from_dict(
             {
                 "receive_enable": True,
+                "state_run": True,
                 "packet_error": False,
                 "packet_drop": False,
                 "link_failure": False,
@@ -347,4 +345,348 @@ class TestWidebandInputBuffer:
         )
 
         with pytest.raises(RuntimeError):
-            wideband_input_buffer.determine_ber_status(bad_status)
+            wideband_input_buffer.determine_ber_component_status(bad_status)
+
+    def test_wib_state_healthstate_ok(self, wideband_input_buffer: WidebandInputBufferManager):
+        stage = 0
+
+        def status_gen():
+            while True:
+                if stage == 0:
+                    yield {
+                        "receive_enable": True,
+                        "state_run": False,
+                        "packet_error": False,
+                        "packet_drop": False,
+                        "link_failure": False,
+                        "buffer_overflow": False,
+                        "error": False,
+                        "firmware_band": 1,
+                        "stream_rate": 1500000,
+                        "packet_rate": 1500000,
+                        "noise_diode_transition_holdoff_count": 1,
+                        "packet_error_count": 0,
+                        "packet_drop_count": 0,
+                        "loss_of_signal_seconds": 0,
+                        "meta_ethertype": 1,
+                        "meta_dish_id": 1,
+                        "meta_band_id": 1,
+                        "meta_utc_time_code": 0,
+                        "meta_transport_sample_rate": 3960000000,
+                        "meta_hardware_source_id": 0,
+                        "rx_packet_rate": 1500000,
+                        "rx_sample_rate": 3960000000,
+                    }
+                else:
+                    yield {
+                        "receive_enable": True,
+                        "state_run": True,
+                        "packet_error": False,
+                        "packet_drop": False,
+                        "link_failure": False,
+                        "buffer_overflow": False,
+                        "error": False,
+                        "firmware_band": 1,
+                        "stream_rate": 1500000,
+                        "packet_rate": 1500000,
+                        "noise_diode_transition_holdoff_count": 1,
+                        "packet_error_count": 0,
+                        "packet_drop_count": 0,
+                        "loss_of_signal_seconds": 0,
+                        "meta_ethertype": 1,
+                        "meta_dish_id": 1,
+                        "meta_band_id": 1,
+                        "meta_utc_time_code": 0,
+                        "meta_transport_sample_rate": 3960000000,
+                        "meta_hardware_source_id": 0,
+                        "rx_packet_rate": 1500000,
+                        "rx_sample_rate": 3960000000,
+                    }
+
+        with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
+            config_json = f.read()
+
+        with mock.patch(
+            "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferSimulator.status",
+            side_effect=status_gen(),
+            create=True,
+        ):
+            wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
+            wideband_input_buffer.expected_dish_id = "MKT001"
+            wideband_input_buffer.start().await_result()
+
+            time.sleep(1.5)  # wait for polling to run at least once
+
+            health_state = wideband_input_buffer.get_health_state()
+            assert health_state is HealthState.OK
+
+            stage = 1
+            time.sleep(1.5)
+
+            health_state = wideband_input_buffer.get_health_state()
+            assert health_state is HealthState.OK
+
+            wideband_input_buffer.stop().await_result()
+
+    def test_wib_state_healthstate_failure_and_recovery(self, wideband_input_buffer: WidebandInputBufferManager):
+        stage = 0
+
+        def status_gen():
+            while True:
+                if stage == 0:
+                    yield {
+                        "receive_enable": True,
+                        "state_run": True,
+                        "packet_error": False,
+                        "packet_drop": False,
+                        "link_failure": False,
+                        "buffer_overflow": False,
+                        "error": False,
+                        "firmware_band": 1,
+                        "stream_rate": 1500000,
+                        "packet_rate": 1500000,
+                        "noise_diode_transition_holdoff_count": 1,
+                        "packet_error_count": 0,
+                        "packet_drop_count": 0,
+                        "loss_of_signal_seconds": 0,
+                        "meta_ethertype": 1,
+                        "meta_dish_id": 1,
+                        "meta_band_id": 1,
+                        "meta_utc_time_code": 0,
+                        "meta_transport_sample_rate": 3960000000,
+                        "meta_hardware_source_id": 0,
+                        "rx_packet_rate": 1500000,
+                        "rx_sample_rate": 3960000000,
+                    }
+                elif stage == 1:
+                    yield {
+                        "receive_enable": True,
+                        "state_run": False,
+                        "packet_error": False,
+                        "packet_drop": False,
+                        "link_failure": False,
+                        "buffer_overflow": True,
+                        "error": False,
+                        "firmware_band": 1,
+                        "stream_rate": 1500000,
+                        "packet_rate": 1500000,
+                        "noise_diode_transition_holdoff_count": 1,
+                        "packet_error_count": 0,
+                        "packet_drop_count": 0,
+                        "loss_of_signal_seconds": 0,
+                        "meta_ethertype": 1,
+                        "meta_dish_id": 1,
+                        "meta_band_id": 1,
+                        "meta_utc_time_code": 0,
+                        "meta_transport_sample_rate": 3960000000,
+                        "meta_hardware_source_id": 0,
+                        "rx_packet_rate": 1500000,
+                        "rx_sample_rate": 3960000000,
+                    }
+                elif stage == 2:
+                    yield {
+                        "receive_enable": True,
+                        "state_run": True,
+                        "packet_error": False,
+                        "packet_drop": False,
+                        "link_failure": False,
+                        "buffer_overflow": True,  # trigger warning log + still HealthState.FAILED
+                        "error": False,
+                        "firmware_band": 1,
+                        "stream_rate": 1500000,
+                        "packet_rate": 1500000,
+                        "noise_diode_transition_holdoff_count": 1,
+                        "packet_error_count": 0,
+                        "packet_drop_count": 0,
+                        "loss_of_signal_seconds": 0,
+                        "meta_ethertype": 1,
+                        "meta_dish_id": 1,
+                        "meta_band_id": 1,
+                        "meta_utc_time_code": 0,
+                        "meta_transport_sample_rate": 3960000000,
+                        "meta_hardware_source_id": 0,
+                        "rx_packet_rate": 1500000,
+                        "rx_sample_rate": 3960000000,
+                    }
+                else:
+                    yield {
+                        "receive_enable": True,
+                        "state_run": True,
+                        "packet_error": False,
+                        "packet_drop": False,
+                        "link_failure": False,
+                        "buffer_overflow": False,
+                        "error": False,
+                        "firmware_band": 1,
+                        "stream_rate": 1500000,
+                        "packet_rate": 1500000,
+                        "noise_diode_transition_holdoff_count": 1,
+                        "packet_error_count": 0,
+                        "packet_drop_count": 0,
+                        "loss_of_signal_seconds": 0,
+                        "meta_ethertype": 1,
+                        "meta_dish_id": 1,
+                        "meta_band_id": 1,
+                        "meta_utc_time_code": 0,
+                        "meta_transport_sample_rate": 3960000000,
+                        "meta_hardware_source_id": 0,
+                        "rx_packet_rate": 1500000,
+                        "rx_sample_rate": 3960000000,
+                    }
+
+        with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
+            config_json = f.read()
+
+        with (
+            mock.patch(
+                "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferSimulator.status",
+                side_effect=status_gen(),
+                create=True,
+            ),
+            mock.patch(
+                "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferSimulator.clear_faults",
+            ) as mock_sim_clear_faults,
+        ):
+            wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
+            wideband_input_buffer.expected_dish_id = "MKT001"
+            wideband_input_buffer.start().await_result()
+
+            time.sleep(1.5)  # wait for polling to run at least once
+
+            health_state = wideband_input_buffer.get_health_state()
+            assert health_state is HealthState.OK
+
+            stage = 1
+            time.sleep(1.5)
+
+            health_state = wideband_input_buffer.get_health_state()
+            assert health_state is HealthState.FAILED
+
+            mock_sim_clear_faults.reset_mock()
+
+            stage = 2
+            time.sleep(4)
+
+            health_state = wideband_input_buffer.get_health_state()
+            assert health_state is HealthState.FAILED
+            mock_sim_clear_faults.assert_called()
+
+            stage = 3
+            time.sleep(1.5)
+
+            health_state = wideband_input_buffer.get_health_state()
+            assert health_state is HealthState.OK
+
+            wideband_input_buffer.stop().await_result()
+
+    def test_wib_state_only_recovers_after_multiple_polls(self, wideband_input_buffer: WidebandInputBufferManager):
+        init_status = WidebandInputBufferStatus(
+            receive_enable=True,
+            state_run=True,
+            packet_error=False,
+            packet_drop=False,
+            link_failure=False,
+            buffer_overflow=False,
+            error=False,
+            firmware_band=1,
+            stream_rate=1500000,
+            packet_rate=1500000,
+            noise_diode_transition_holdoff_count=1,
+            packet_error_count=0,
+            packet_drop_count=0,
+            loss_of_signal_seconds=0,
+            meta_ethertype=1,
+            meta_dish_id=1,
+            meta_band_id=1,
+            meta_utc_time_code=0,
+            meta_transport_sample_rate=3960000000,
+            meta_hardware_source_id=0,
+            rx_packet_rate=1500000,
+            rx_sample_rate=3960000000,
+        )
+        bad_status = WidebandInputBufferStatus(
+            receive_enable=True,
+            state_run=False,
+            packet_error=False,
+            packet_drop=False,
+            link_failure=True,
+            buffer_overflow=False,
+            error=False,
+            firmware_band=1,
+            stream_rate=1500000,
+            packet_rate=1500000,
+            noise_diode_transition_holdoff_count=1,
+            packet_error_count=0,
+            packet_drop_count=0,
+            loss_of_signal_seconds=0,
+            meta_ethertype=1,
+            meta_dish_id=1,
+            meta_band_id=1,
+            meta_utc_time_code=0,
+            meta_transport_sample_rate=3960000000,
+            meta_hardware_source_id=0,
+            rx_packet_rate=1500000,
+            rx_sample_rate=3960000000,
+        )
+        recovered_status = WidebandInputBufferStatus(
+            receive_enable=True,
+            state_run=True,
+            packet_error=False,
+            packet_drop=False,
+            link_failure=False,
+            buffer_overflow=False,
+            error=False,
+            firmware_band=1,
+            stream_rate=1500000,
+            packet_rate=1500000,
+            noise_diode_transition_holdoff_count=1,
+            packet_error_count=0,
+            packet_drop_count=0,
+            loss_of_signal_seconds=0,
+            meta_ethertype=1,
+            meta_dish_id=1,
+            meta_band_id=1,
+            meta_utc_time_code=0,
+            meta_transport_sample_rate=3960000000,
+            meta_hardware_source_id=0,
+            rx_packet_rate=1500000,
+            rx_sample_rate=3960000000,
+        )
+
+        with open("tests/test_data/ip_block_config/wideband_input_buffer.json", "r") as f:
+            config_json = f.read()
+
+        with (
+            mock.patch(
+                "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferSimulator.clear_faults",
+            ) as mock_sim_clear_faults,
+            mock.patch(
+                "ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager.WidebandInputBufferSimulator.clear_fault_counters",
+            ) as mock_sim_clear_fault_counters,
+        ):
+            wideband_input_buffer.configure(WidebandInputBufferConfig.from_validated_json(config_json))
+            wideband_input_buffer.expected_dish_id = "MKT001"
+
+            wideband_input_buffer.determine_component_statuses_from_ip_block_status(init_status)
+            wideband_input_buffer.determine_component_statuses_from_ip_block_status(bad_status)
+            mock_sim_clear_fault_counters.reset_mock()
+
+            for _ in range(30):  # trigger info log
+                wideband_input_buffer.determine_component_statuses_from_ip_block_status(bad_status)
+            mock_sim_clear_fault_counters.assert_called_once()  # clearfaultcounters called regardless of wib state
+
+            mock_sim_clear_faults.reset_mock()
+            mock_sim_clear_fault_counters.reset_mock()
+
+            wideband_input_buffer.determine_component_statuses_from_ip_block_status(recovered_status)
+            mock_sim_clear_faults.assert_not_called()
+
+            wideband_input_buffer.determine_component_statuses_from_ip_block_status(recovered_status)
+            mock_sim_clear_faults.assert_not_called()
+
+            wideband_input_buffer.determine_component_statuses_from_ip_block_status(recovered_status)
+            mock_sim_clear_faults.assert_called_once()
+
+            for _ in range(27):
+                wideband_input_buffer.determine_component_statuses_from_ip_block_status(recovered_status)
+            mock_sim_clear_fault_counters.assert_called_once()  # clearfaultcounters called regardless of wib state

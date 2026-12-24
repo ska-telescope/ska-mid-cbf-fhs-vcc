@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from ska_mid_cbf_fhs_common import BaseSimulatorApi
+from ska_mid_cbf_fhs_common import SimulatorApi
 
 __all__ = ["B123VccOsppfbChannelizerSimulator"]
 
 
-class B123VccOsppfbChannelizerSimulator(BaseSimulatorApi):
+class B123VccOsppfbChannelizerSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "sample_rate": 3960000000,

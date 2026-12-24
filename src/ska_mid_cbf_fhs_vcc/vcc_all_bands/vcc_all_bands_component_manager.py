@@ -56,7 +56,7 @@ from ska_mid_cbf_fhs_vcc.vcc_all_bands.vcc_all_bands_dataclasses import (
     VCCAllBandsFSMetadata,
     VCCAllBandsGoToIdleArgin,
 )
-from ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager import VCCBiteManager, VCCSourceSelect
+from ska_mid_cbf_fhs_vcc.vcc_bite.vcc_bite_manager import VCCBiteManager, VCCBitePacketErrorInjectorStimulus, VCCDataSource
 from ska_mid_cbf_fhs_vcc.vcc_stream_merge.vcc_stream_merge_manager import VCCStreamMergeConfig, VCCStreamMergeConfigureArgin, VCCStreamMergeManager
 from ska_mid_cbf_fhs_vcc.wideband_frequency_shifter.wideband_frequency_shifter_manager import WidebandFrequencyShifterConfig, WidebandFrequencyShifterManager
 from ska_mid_cbf_fhs_vcc.wideband_input_buffer.wideband_input_buffer_manager import WidebandInputBufferConfig, WidebandInputBufferManager
@@ -147,7 +147,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
     vcc_bite_manager: VCCBiteManager
     """:obj:`VCCBiteManager`: The manager object for VCC Bite"""
 
-    vcc_source_select: VCCSourceSelect
+    vcc_data_source: VCCDataSource
     """obj:`VCCSourceSelect`: The source of VCC data"""
 
     @property
@@ -242,7 +242,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             card_name=str(self.device.fpga_card_id),
             receptor_id=str(self.device.receptor_id),
         )
-        self.vcc_source_select = VCCSourceSelect.ETHERNET_200GB
+        self.vcc_data_source = VCCDataSource.ETHERNET_200GB
 
         self.admin_mode_online_check = VccAdminOnline(
             logger=self.logger,
@@ -366,11 +366,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
         self.log_info("Teardown complete.")
 
-    def configure_scan(
-        self,
-        argin: str,
-        task_callback: Callable,
-    ) -> tuple[TaskStatus, str]:
+    def configure_scan(self, argin: str, task_callback: Callable) -> tuple[TaskStatus, str]:
         """Submit the task to start running the ConfigureScan command implementation.
 
         Args:
@@ -386,11 +382,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             task_callback=task_callback,
         )
 
-    def go_to_idle(
-        self,
-        argin: str,
-        task_callback: Callable,
-    ) -> tuple[TaskStatus, str]:
+    def go_to_idle(self, argin: str, task_callback: Callable) -> tuple[TaskStatus, str]:
         """Submit the task to start running the GoToIdle command implementation.
 
         Args:
@@ -406,11 +398,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             task_callback=task_callback,
         )
 
-    def update_subarray_membership(
-        self: VCCAllBandsComponentManager,
-        argin: int,
-        task_callback: Callable,
-    ) -> tuple[TaskStatus, str]:
+    def update_subarray_membership(self, argin: int, task_callback: Callable) -> tuple[TaskStatus, str]:
         """Submit the task to start running the UpdateSubarrayMembership command implementation.
 
         Args:
@@ -426,11 +414,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             task_callback=task_callback,
         )
 
-    def configure_vcc_bite(
-        self,
-        argin: str,
-        task_callback: Callable,
-    ) -> tuple[TaskStatus, str]:
+    def configure_vcc_bite(self, argin: str, task_callback: Callable) -> tuple[TaskStatus, str]:
         """Submit the task to start running the ConfigureVCCBite command implementation.
 
         Args:
@@ -446,11 +430,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             task_callback=task_callback,
         )
 
-    def deconfigure_vcc_bite(
-        self,
-        argin: str,
-        task_callback: Callable,
-    ) -> tuple[TaskStatus, str]:
+    def deconfigure_vcc_bite(self, argin: str, task_callback: Callable) -> tuple[TaskStatus, str]:
         """Submit the task to start running the DeconfigureVCCBite command implementation.
 
         Args:
@@ -466,10 +446,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             task_callback=task_callback,
         )
 
-    def abort_tasks(
-        self,
-        task_callback: Callable,
-    ) -> tuple[TaskStatus, str]:
+    def abort_tasks(self, task_callback: Callable) -> tuple[TaskStatus, str]:
         """
         Run a task to abort all commands and stop any started IP blocks.
 
@@ -484,12 +461,32 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
 
         return task_status, msg
 
-    def _configure_scan(
-        self,
-        argin: str,
-        task_callback: Callable,
-        task_abort_event: Event,
-    ) -> None:
+    def vcc_bite_inject_packet_error(self, stimulus_json: str) -> tuple[ResultCode, str]:
+        """Stimulate the VCC BITE Packet Error Injector. This is the implementation for the VCCBiteInjectPacketError command.
+
+        Args:
+            stimulus_json (:obj:`str`): The stimulus with which to stimulate the Packet Error Injector, as a JSON string.
+
+        Returns:
+            :obj:`tuple[ResultCode, str]`: The Tango result code, and an informative message string.
+        """
+        if self.vcc_data_source is not VCCDataSource.VCC_BITE:
+            return (
+                ResultCode.REJECTED,
+                f"VCCBiteInjectPacketError can only be used while VCC BITE is configured. Current data source is: {self.vcc_data_source.name}",
+            )
+        try:
+            stimulus = VCCBitePacketErrorInjectorStimulus.from_json(stimulus_json)
+            self.vcc_bite_manager.stimulate_packet_error_injector(stimulus)
+            return ResultCode.OK, "VCCBiteInjectPacketError completed successfully."
+        except FhsValidationError:
+            self.log_exception("JSON validation failed for VCCBiteInjectPacketError.")
+            return ResultCode.REJECTED, "The input JSON string failed schema validation."
+        except Exception:
+            self.log_exception("An unexpected exception occurred during VCCBiteInjectPacketError.")
+            return ResultCode.FAILED, "An unexpected exception occurred."
+
+    def _configure_scan(self, argin: str, task_callback: Callable, task_abort_event: Event) -> None:
         """Wrapper for the ConfigureScan command implementation for all controllers,
         to handle task management as well as error handling.
         """
@@ -738,12 +735,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             # Reset the ID so it's not used in a different Command call
             self.transaction_ids_per_command[CommandType.CONFIGURESCAN] = None
 
-    def _go_to_idle(
-        self,
-        argin: str,
-        task_callback: Callable,
-        task_abort_event: Event,
-    ) -> None:
+    def _go_to_idle(self, argin: str, task_callback: Callable, task_abort_event: Event) -> None:
         """GoToIdle command implementation for all controllers."""
         try:
             task_callback(status=TaskStatus.IN_PROGRESS)
@@ -781,12 +773,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             # Reset the ID so it's not used in a different Command call
             self.transaction_ids_per_command[CommandType.GOTOIDLE] = None
 
-    def _update_subarray_membership(
-        self,
-        argin: int,
-        task_callback: Callable,
-        task_abort_event: Event,
-    ) -> None:
+    def _update_subarray_membership(self, argin: int, task_callback: Callable, task_abort_event: Event) -> None:
         """Update subarray membership for this VCC. This is the implementation for the UpdateSubarrayMembership command.
 
         Args:
@@ -829,12 +816,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
                 textwrap.shorten(f"An unexpected exception occurred during UpdateSubarrayMembership: {exc}", width=400),
             )
 
-    def _configure_vcc_bite(
-        self,
-        argin: str,
-        task_callback: Callable,
-        task_abort_event: Event,
-    ) -> None:
+    def _configure_vcc_bite(self, argin: str, task_callback: Callable, task_abort_event: Event) -> None:
         """ConfigureVCCBite command implementation for VCC All bands controller,
         to handle task management as well as error handling.
         """
@@ -853,7 +835,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             self.log_info("Received Command ConfigureVCCBite", transaction_id)
 
             self.vcc_bite_manager.configure(config=configure_vcc_bite_argin)
-            self.vcc_source_select = VCCSourceSelect.VCC_BITE
+            self.vcc_data_source = VCCDataSource.VCC_BITE
             self.vcc_bite_manager.start()
             self.stop_ip_block_status_monitoring(self.ethernet_200g)
 
@@ -887,12 +869,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             # Reset the ID so it's not used in a different Command call
             self.transaction_ids_per_command[CommandType.CONFIGUREVCCBITE] = None
 
-    def _deconfigure_vcc_bite(
-        self,
-        argin: str,
-        task_callback: Callable,
-        task_abort_event: Event,
-    ) -> None:
+    def _deconfigure_vcc_bite(self, argin: str, task_callback: Callable, task_abort_event: Event) -> None:
         """DeconfigureVCCBite command implementation for VCC All bands controller,
         to handle task management as well as error handling.
         """
@@ -908,7 +885,7 @@ class VCCAllBandsComponentManager(FhsControllerComponentManagerBase):
             self.log_info("Received Command DeconfigureVCCBite", transaction_id)
 
             self.vcc_bite_manager.deconfigure(config=deconfigure_vcc_bite_argin)
-            self.vcc_source_select = VCCSourceSelect.ETHERNET_200GB
+            self.vcc_data_source = VCCDataSource.ETHERNET_200GB
             self.start_ip_block_status_monitoring(self.ethernet_200g)
 
             self.long_running_command_result_buffer.insert(

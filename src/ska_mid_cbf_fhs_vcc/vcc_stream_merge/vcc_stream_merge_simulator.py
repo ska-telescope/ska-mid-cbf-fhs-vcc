@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from ska_mid_cbf_fhs_common import BaseSimulatorApi
+from ska_mid_cbf_fhs_common import SimulatorApi
 
 __all__ = ["VCCStreamMergeSimulator"]
 
 
-class VCCStreamMergeSimulator(BaseSimulatorApi):
+class VCCStreamMergeSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "mac_destination": 0,

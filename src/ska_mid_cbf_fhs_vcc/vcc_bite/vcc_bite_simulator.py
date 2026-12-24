@@ -1,20 +1,20 @@
 from __future__ import annotations
 
-from ska_mid_cbf_fhs_common import BaseSimulatorApi
+from ska_mid_cbf_fhs_common import SimulatorApi
 
 __all__ = [
-    "GaussianNoiseDriverSimulator",
-    "NoiseDiodeSimulator",
-    "PolarizationCouplerSimulator",
-    "SPFRxPacketizerSimulator",
+    "VCCBiteControlSimulator",
+    "VCCBiteGaussianNoiseGeneratorSimulator",
     "VCCBiteManagerSimulator",
-    "VCCBiteSimulator",
+    "VCCBiteNoiseDiodeSimulator",
+    "VCCBitePolarizationCouplerSimulator",
+    "VCCBiteSPFRxPacketizerSimulator",
     "VCCBiteToneGenSimulator",
     "VCCSourceSelectSimulator",
 ]
 
 
-class VCCSourceSelectSimulator(BaseSimulatorApi):
+class VCCSourceSelectSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "source_select": 0,
@@ -22,7 +22,7 @@ class VCCSourceSelectSimulator(BaseSimulatorApi):
         }
 
 
-class VCCBiteSimulator(BaseSimulatorApi):
+class VCCBiteControlSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "band": 1,
@@ -32,7 +32,7 @@ class VCCBiteSimulator(BaseSimulatorApi):
         }
 
 
-class VCCBiteToneGenSimulator(BaseSimulatorApi):
+class VCCBiteToneGenSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "sample_rate": 0,
@@ -42,7 +42,7 @@ class VCCBiteToneGenSimulator(BaseSimulatorApi):
         }
 
 
-class GaussianNoiseDriverSimulator(BaseSimulatorApi):
+class VCCBiteGaussianNoiseGeneratorSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "seed": 0,
@@ -51,7 +51,7 @@ class GaussianNoiseDriverSimulator(BaseSimulatorApi):
         }
 
 
-class NoiseDiodeSimulator(BaseSimulatorApi):
+class VCCBiteNoiseDiodeSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "sample_rate": 0,
@@ -61,7 +61,7 @@ class NoiseDiodeSimulator(BaseSimulatorApi):
         }
 
 
-class PolarizationCouplerSimulator(BaseSimulatorApi):
+class VCCBitePolarizationCouplerSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "correlation_coefficient": 0.0,
@@ -69,7 +69,7 @@ class PolarizationCouplerSimulator(BaseSimulatorApi):
         }
 
 
-class SPFRxPacketizerSimulator(BaseSimulatorApi):
+class VCCBiteSPFRxPacketizerSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "running": False,
@@ -87,7 +87,10 @@ class SPFRxPacketizerSimulator(BaseSimulatorApi):
         }
 
 
-class VCCBiteManagerSimulator(BaseSimulatorApi):
+class VCCBitePacketErrorInjectorSimulator(SimulatorApi): ...
+
+
+class VCCBiteManagerSimulator(SimulatorApi):
     def status(self, clear: bool = False) -> dict:
         return {
             "source_select": [

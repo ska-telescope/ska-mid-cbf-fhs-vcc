@@ -5,6 +5,27 @@ Change Log
 All notable changes to this project will be documented in this file.
 This project adheres to `Semantic Versioning <http://semver.org/>`_.
 
+0.8.3
+*****
+* CIP-6724: Add WIB state monitoring:
+
+  * Update the ``WidebandInputBufferManager`` to add the ``ClearFaultsIPBlockManagerMixin`` mixin class,
+    which adds the ``clear_faults()`` and ``clear_fault_counters()`` methods.
+  * Update the ``WidebandInputBufferSimulator`` to inherit from ``ClearFaultsSimulatorApi``,
+    which adds the ``clear_faults()`` and ``clear_fault_counters()`` methods.
+  * Add the ``state_run`` flag to the WIB status dataclass and simulator ``status()`` return value.
+  * Add checks to the ``state_run`` field when polling the WIB status to determine whether the IP block
+    is in a running state or a reset state. Move the relevant component status to ``HealthState.FAILED``
+    if ``state_run`` transitions from ``True`` to ``False`` (i.e. the WIB stops running unexpectedly).
+    If it returns to ``True`` for three polls in a row, move the component status back to ``HealthState.OK``
+    and call ``clear_faults()`` to reset the ``link_failure``/ ``buffer_overflow`` sticky bits on the IP block.
+  * Each time the Bit Error Rate is calculated, call ``clear_fault_counters()`` to reset the packet drop/error counters on the IP block.
+
+* Update the VCC BITE manager to interface with the Packet Error Injector driver,
+  and add the new ``VCCBiteInjectPacketError`` fast command such that it can be stimulated on demand via Tango.
+* Various naming and formatting updates to VCC BITE component classes and variables, for clarity and consistency.
+* Additional naming updates as required to support ska-mid-cbf-fhs-common version 0.11.0.
+
 0.8.2
 *****
 * CIP-6840: Update power attributes:

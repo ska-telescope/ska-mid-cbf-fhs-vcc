@@ -1,9 +1,11 @@
 import time
+from enum import IntEnum
 from typing import Any
 
 from ska_control_model import HealthState
 from ska_mid_cbf_fhs_common import (
     BaseMonitoringIPBlockManager,
+    ClearFaultsIPBlockManagerMixin,
     EmulatorApi,
     FhsDataclass,
     UInt8,
@@ -37,6 +39,7 @@ class WidebandInputBufferConfig(FhsDataclass):
 ##
 class WidebandInputBufferStatus(FhsDataclass):
     receive_enable: bool = False  # TODO: remove default once emulator status updated
+    state_run: bool = False
     packet_error: bool
     packet_drop: bool
     link_failure: bool
@@ -61,7 +64,13 @@ class WidebandInputBufferStatus(FhsDataclass):
     expected_sample_rate: UInt32 = 0  # TODO: completely remove once emulator status updated
 
 
-class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBufferConfig, WidebandInputBufferStatus]):
+class WidebandInputBufferManagerState(IntEnum):
+    INIT = 0
+    RUNNING = 1
+    RECOVERING = 2
+
+
+class WidebandInputBufferManager(ClearFaultsIPBlockManagerMixin, BaseMonitoringIPBlockManager[WidebandInputBufferConfig, WidebandInputBufferStatus]):
     """Wideband Input Buffer IP block manager."""
 
     @property
@@ -80,25 +89,51 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         self.bit_error_rate = 0
         self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.UNKNOWN, message="BER data has not yet been received from the IP block.")
         self.poll_counter = 0
+        self.wib_state_recovery_counter = 0
+        self.state = WidebandInputBufferManagerState.INIT
 
     def configure(self, config: WidebandInputBufferConfig) -> int:
-        """Configure the Wideband Input Buffer."""
+        """Configure the Wideband Input Buffer.
+
+        Args:
+            config (:obj:`WidebandInputBufferConfig | None`, optional): A configuration to apply, or None (no configuration). Default is None.
+
+        Returns:
+            :obj:`int`: 0 if successful, 1 otherwise.
+        """
         self.expected_sample_rate = config.expected_sample_rate
         return super().configure(config)
 
     def deconfigure(self, config: WidebandInputBufferConfig | None = None) -> int:
-        """Deconfigure the Wideband Input Buffer."""
+        """Deconfigure the Wideband Input Buffer.
+
+        Args:
+            config (:obj:`WidebandInputBufferConfig | None`, optional): A config object to reference during deconfiguration, or None. Default is None.
+
+        Returns:
+            :obj:`int`: 0 if successful, 1 otherwise.
+        """
         if config is None:
             return super().recover()
         return super().deconfigure(config)
 
     @non_blocking
     def start(self) -> int:
+        """Start the Wideband Input Buffer and start monitoring its status for health changes.
+
+        Returns:
+            :obj:`int`: 0 if successful, 1 otherwise.
+        """
         return super().start()
 
     # TODO: make logic generic/remove state() calls once both FW+Emu expose reset state in status
     @non_blocking
     def stop(self) -> int:
+        """Stop the Wideband Input Buffer and stop monitoring its status for health changes.
+
+        Returns:
+            :obj:`int`: 0 if successful, 1 otherwise.
+        """
         ret = super().stop()
         if ret != 0:
             return ret
@@ -111,7 +146,16 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
                 time.sleep(1)
         return ret
 
-    def determine_ber_status(self, status: WidebandInputBufferStatus) -> ComponentStatus:
+    def determine_ber_component_status(self, status: WidebandInputBufferStatus) -> ComponentStatus:
+        """Determine the Bit Error Rate component status based on the provided WIB IP block status.
+        Runs new checks only every 30 seconds.
+
+        Args:
+            status (:obj:`WidebandInputBufferStatus`): The status of the WIB IP block.
+
+        Returns:
+            :obj:`ComponentStatus`: The determined Bit Error Rate component status.
+        """
         if self.poll_counter == 0:
             match status.meta_band_id:
                 case 1 | 2 | 3:
@@ -132,65 +176,56 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
             else:
                 self.bit_error_rate_health_info = ComponentStatus(health_state=HealthState.OK)
 
-        self.poll_counter = (self.poll_counter + 1) % BER_MEASUREMENT_PERIOD
+            self.clear_fault_counters()
 
         return self.bit_error_rate_health_info
 
-    def determine_component_statuses_from_ip_block_status(self, status: WidebandInputBufferStatus) -> dict[str, ComponentStatus]:
-        status_healthstates = {}
+    def determine_wib_state_component_status(self, status: WidebandInputBufferStatus) -> ComponentStatus:
+        """Determine the WIB state component status based on the provided WIB IP block status.
 
-        meta_dish_id_str = convert_dish_id_uint16_to_str(status.meta_dish_id)
-        status_healthstates["meta_dish_id"] = self.get_health_info_by_expected_value(
-            self.expected_dish_id,
-            meta_dish_id_str,
-            failure_msg=f"meta_dish_id mismatch. Expected: {self.expected_dish_id}, Actual: {meta_dish_id_str} ({status.meta_dish_id})",
-        )
+        Checks the `state_run` field of the status to determine whether the IP block is in a running state (`True`) or a reset state (`False`).
+        The component status moves to `HealthState.FAILED` if `state_run` transitions from `True` to `False` (i.e. the WIB has stopped running unexpectedly).
+        If it returns to `True` for three polls in a row, the component status moves back to `HealthState.OK`.
 
-        status_healthstates["rx_sample_rate"] = self.get_health_info_by_expected_value(
-            self.expected_sample_rate,
-            status.rx_sample_rate,
-            failure_msg=f"rx_sample_rate mismatch. Expected {self.expected_sample_rate}, Actual: {status.rx_sample_rate}",
-        )
+        Args:
+            status (:obj:`WidebandInputBufferStatus`): The status of the WIB IP block.
 
-        status_healthstates["meta_transport_sample_rate"] = self.get_health_info_by_expected_value(
-            self.expected_sample_rate,
-            status.meta_transport_sample_rate,
-            failure_msg=f"meta_transport_sample_rate mismatch. Expected {self.expected_sample_rate}, Actual: {status.meta_transport_sample_rate}",
-        )
+        Returns:
+            :obj:`ComponentStatus`: The determined WIB state component status.
+        """
+        ok = True
+        match self.state:
+            case WidebandInputBufferManagerState.RECOVERING:
+                self.wib_state_recovery_counter = (self.wib_state_recovery_counter + 1) * status.state_run
+                if self.wib_state_recovery_counter == 3:
+                    self.log_info(f"WIB link recovered: total loss-of-signal duration = {status.loss_of_signal_seconds} seconds")
+                    self.clear_faults()
+                    self.state = WidebandInputBufferManagerState.RUNNING
+                    self.wib_state_recovery_counter = 0
+                else:
+                    ok = False
+                    if self.poll_counter == 0:
+                        self.log_info(f"WIB current loss-of-signal duration: {status.loss_of_signal_seconds} seconds")
+            case WidebandInputBufferManagerState.INIT:
+                if status.state_run:
+                    self.state = WidebandInputBufferManagerState.RUNNING
+            case WidebandInputBufferManagerState.RUNNING:
+                if not status.state_run:
+                    ok = False
+                    self.state = WidebandInputBufferManagerState.RECOVERING
+                    self.log_info(f"WIB is unexpectedly no longer in running state: status={status.to_json()}")
+                elif status.buffer_overflow or status.link_failure:
+                    self.log_warning(
+                        "WIB was in running state but one or more fault flags was set: "
+                        f"buffer_overflow={status.buffer_overflow}, link_failure={status.link_failure}. "
+                    )
+                    self.clear_faults()
 
-        status_healthstates["packet_error"] = self.get_health_info_by_expected_value(
-            False,
-            status.packet_error,
-            health_on_failure=HealthState.DEGRADED,
-            failure_msg=f"{status.packet_error_count} packet errors detected. Expected 0",
-        )
+        if ok:
+            return ComponentStatus(health_state=HealthState.OK)
+        return ComponentStatus(health_state=HealthState.FAILED, message="WIB is unexpectedly not in running state.")
 
-        status_healthstates["packet_drop"] = self.get_health_info_by_expected_value(
-            False,
-            status.packet_drop,
-            health_on_failure=HealthState.DEGRADED,
-            failure_msg=f"{status.packet_drop_count} dropped packets detected. Expected 0",
-        )
-
-        status_healthstates["link_failure"] = self.get_health_info_by_expected_value(
-            False,
-            status.link_failure,
-            failure_msg=f"link_failure mismatch. Expected False, Actual: {status.link_failure}",
-        )
-
-        status_healthstates["buffer_overflow"] = self.get_health_info_by_expected_value(
-            False,
-            status.buffer_overflow,
-            failure_msg=f"buffer_overflow mismatch. Expected False, Actual: {status.buffer_overflow}",
-        )
-
-        status_healthstates["bit_error_rate"] = self.determine_ber_status(status)
-
-        self.logger.info(f"REGISTER_STATUSES={status_healthstates}")
-
-        return status_healthstates
-
-    def get_health_info_by_expected_value(
+    def determine_component_status_by_expected_value(
         self,
         expected_value: Any,
         actual_value: Any,
@@ -198,8 +233,91 @@ class WidebandInputBufferManager(BaseMonitoringIPBlockManager[WidebandInputBuffe
         health_on_success: HealthState = HealthState.OK,
         health_on_failure: HealthState = HealthState.FAILED,
     ) -> ComponentStatus:
+        """Determine a component status based on provided expected and actual values.
+
+        If expected_value == actual_value, move the component status to `health_on_success` (default `OK`).
+        Otherwise, move it to `health_on_failure` (default `FAILED`) with an optional failure message.
+
+        Args:
+            expected_value (:obj:`Any`): The expected value.
+            actual_value (:obj:`Any`): The actual value.
+            failure_msg (:obj:`str`, optional): An optional message to include in the component status if the values do not match.
+            health_on_success (:obj:`HealthState`): The HealthState to use in the component status if the values match. Default is `HealthState.OK`.
+            health_on_failure (:obj:`HealthState`): The HealthState to use in the component status if the values do not match. Default is `HealthState.FAILED`.
+
+        Returns:
+            :obj:`ComponentStatus`: The determined component status.
+        """
         if expected_value == actual_value:
             return ComponentStatus(health_state=health_on_success)
         if failure_msg:
             self.logger.error(failure_msg)
         return ComponentStatus(health_state=health_on_failure, message=failure_msg)
+
+    def determine_component_statuses_from_ip_block_status(self, status: WidebandInputBufferStatus) -> dict[str, ComponentStatus]:
+        """Determine the ComponentStatus items based on the register values retrieved from the Wideband Input Buffer IP block.
+        This runs once per polling cycle.
+
+        Args:
+            status (:obj:`WidebandInputBufferStatus`): The status returned by the Wideband Input Buffer IP block's API.
+
+        Returns:
+            :obj:`dict[str, ComponentStatus]`: A dictionary mapping status items to their current ComponentStatus,
+            which will be used to determine the overall health of the Wideband Input Buffer.
+        """
+        status_healthstates = {}
+
+        meta_dish_id_str = convert_dish_id_uint16_to_str(status.meta_dish_id)
+        status_healthstates["meta_dish_id"] = self.determine_component_status_by_expected_value(
+            self.expected_dish_id,
+            meta_dish_id_str,
+            failure_msg=f"meta_dish_id mismatch. Expected: {self.expected_dish_id}, Actual: {meta_dish_id_str} ({status.meta_dish_id})",
+        )
+
+        status_healthstates["rx_sample_rate"] = self.determine_component_status_by_expected_value(
+            self.expected_sample_rate,
+            status.rx_sample_rate,
+            failure_msg=f"rx_sample_rate mismatch. Expected {self.expected_sample_rate}, Actual: {status.rx_sample_rate}",
+        )
+
+        status_healthstates["meta_transport_sample_rate"] = self.determine_component_status_by_expected_value(
+            self.expected_sample_rate,
+            status.meta_transport_sample_rate,
+            failure_msg=f"meta_transport_sample_rate mismatch. Expected {self.expected_sample_rate}, Actual: {status.meta_transport_sample_rate}",
+        )
+
+        status_healthstates["packet_error"] = self.determine_component_status_by_expected_value(
+            False,
+            status.packet_error,
+            health_on_failure=HealthState.DEGRADED,
+            failure_msg=f"{status.packet_error_count} packet errors detected. Expected 0",
+        )
+
+        status_healthstates["packet_drop"] = self.determine_component_status_by_expected_value(
+            False,
+            status.packet_drop,
+            health_on_failure=HealthState.DEGRADED,
+            failure_msg=f"{status.packet_drop_count} dropped packets detected. Expected 0",
+        )
+
+        status_healthstates["link_failure"] = self.determine_component_status_by_expected_value(
+            False,
+            status.link_failure,
+            failure_msg=f"link_failure mismatch. Expected False, Actual: {status.link_failure}",
+        )
+
+        status_healthstates["buffer_overflow"] = self.determine_component_status_by_expected_value(
+            False,
+            status.buffer_overflow,
+            failure_msg=f"buffer_overflow mismatch. Expected False, Actual: {status.buffer_overflow}",
+        )
+
+        status_healthstates["bit_error_rate"] = self.determine_ber_component_status(status)
+
+        status_healthstates["wib_state"] = self.determine_wib_state_component_status(status)
+
+        self.poll_counter = (self.poll_counter + 1) % BER_MEASUREMENT_PERIOD
+
+        self.logger.info(f"REGISTER_STATUSES={status_healthstates}")
+
+        return status_healthstates
