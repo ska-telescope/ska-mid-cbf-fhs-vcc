@@ -22,9 +22,9 @@ dependencies = [
   "protobuf >= 7.36.2, < 8.0.0",
   "pydantic >= 2.14.3, < 3",
   "ska-tango-testing == 0.10.0",
-  "ska-mid-cbf-fhs-common == 0.11.0+dev.ce154cc6f",
+  "ska-mid-cbf-fhs-common == 0.11.0",
   "ska-mid-cbf-common == 0.2.14",
-  "ska-mid-cbf-fhs-vcc-grpc-controller == 0.2.0+dev.c12a72dea",
+  "ska-mid-cbf-fhs-vcc-grpc-controller == 0.2.1",
 ]
 
 [project.scripts]
@@ -68,9 +68,9 @@ constraint-dependencies = [
 
 [tool.uv.sources]
 # Official tagged release from CAR
-# ska-mid-cbf-fhs-common = { index = "ska-nexus" }
+ska-mid-cbf-fhs-common = { index = "ska-nexus" }
 # Commit hash version from Gitlab
-ska-mid-cbf-fhs-common = { index = "gitlab-fhs-common" }
+# ska-mid-cbf-fhs-common = { index = "gitlab-fhs-common" }
 # Local dev version
 # ska-mid-cbf-fhs-common = { path = "../ska-mid-cbf-fhs-common", editable = true }
 
@@ -80,9 +80,9 @@ ska-mid-cbf-common = { index = "ska-nexus" }
 # ska-mid-cbf-common = { index = "gitlab-mid-cbf-common" }
 
 # Official tagged release from CAR
-# ska-mid-cbf-fhs-vcc-grpc-controller = { index = "ska-nexus" }
+ska-mid-cbf-fhs-vcc-grpc-controller = { index = "ska-nexus" }
 # Commit hash version from Gitlab
-ska-mid-cbf-fhs-vcc-grpc-controller = { index = "gitlab-fhs-vcc-grpc-controller" }
+# ska-mid-cbf-fhs-vcc-grpc-controller = { index = "gitlab-fhs-vcc-grpc-controller" }
 
 [[tool.uv.index]]
 name = "ska-nexus"

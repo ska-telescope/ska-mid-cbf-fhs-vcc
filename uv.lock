@@ -1412,8 +1412,8 @@ wheels = [
 
 [[package]]
 name = "ska-mid-cbf-fhs-common"
-version = "0.11.0+dev.ce154cc6f"
-source = { registry = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/simple" }
+version = "0.11.0"
+source = { registry = "https://artefact.skao.int/repository/pypi-internal/simple" }
 dependencies = [
     { name = "mpmath" },
     { name = "msgspec" },
@@ -1427,9 +1427,9 @@ dependencies = [
     { name = "ska-tango-testing" },
     { name = "tenacity" },
 ]
-sdist = { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/be233a1a1b3aa22f0363dd40cac9fc9427eee9ae892a85ce3dccae9562ac03b6/ska_mid_cbf_fhs_common-0.11.0+dev.ce154cc6f.tar.gz", hash = "sha256:be233a1a1b3aa22f0363dd40cac9fc9427eee9ae892a85ce3dccae9562ac03b6" }
+sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-mid-cbf-fhs-common/0.11.0/ska_mid_cbf_fhs_common-0.11.0.tar.gz", hash = "sha256:7ef4e769b145e66f86e08a510ddcb5c8af03a348b68b9ae4631ca8f7c847078e", size = 61942, upload-time = "2026-12-24T17:19:40.743Z" }
 wheels = [
-    { url = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/files/a3cc9170d62bcfe5a418d8e76bbdee10dcc8eb5b720cd72bc1eb0dd69886edf8/ska_mid_cbf_fhs_common-0.11.0+dev.ce154cc6f-py3-none-any.whl", hash = "sha256:a3cc9170d62bcfe5a418d8e76bbdee10dcc8eb5b720cd72bc1eb0dd69886edf8" },
+    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-mid-cbf-fhs-common/0.11.0/ska_mid_cbf_fhs_common-0.11.0-py3-none-any.whl", hash = "sha256:0653c6969026c9a8e6b4fcdbe995fb2921891bde76fec9744cdb21cc21ec61ca", size = 86460, upload-time = "2026-12-24T17:19:40.383Z" },
 ]
 
 [[package]]
@@ -1480,8 +1480,8 @@ requires-dist = [
     { name = "protobuf", specifier = ">=7.36.2,<8.0.0" },
     { name = "pydantic", specifier = ">=2.14.3,<3" },
     { name = "ska-mid-cbf-common", specifier = "==0.2.14", index = "https://artefact.skao.int/repository/pypi-internal/simple" },
-    { name = "ska-mid-cbf-fhs-common", specifier = "==0.11.0+dev.ce154cc6f", index = "https://gitlab.com/api/v4/projects/66141956/packages/pypi/simple" },
-    { name = "ska-mid-cbf-fhs-vcc-grpc-controller", specifier = "==0.2.0+dev.c12a72dea", index = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/simple" },
+    { name = "ska-mid-cbf-fhs-common", specifier = "==0.11.0", index = "https://artefact.skao.int/repository/pypi-internal/simple" },
+    { name = "ska-mid-cbf-fhs-vcc-grpc-controller", specifier = "==0.2.1", index = "https://artefact.skao.int/repository/pypi-internal/simple" },
     { name = "ska-tango-testing", specifier = "==0.10.0" },
 ]
 
@@ -1510,8 +1510,8 @@ docs = [
 
 [[package]]
 name = "ska-mid-cbf-fhs-vcc-grpc-controller"
-version = "0.2.0+dev.c12a72dea"
-source = { registry = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/simple" }
+version = "0.2.1"
+source = { registry = "https://artefact.skao.int/repository/pypi-internal/simple" }
 dependencies = [
     { name = "dataclasses-json" },
     { name = "debugpy" },
@@ -1526,9 +1526,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/files/0dcb994879c9565edad5c70e5b359c9b3ec60f685aa3e007c2771eda8fe53a26/ska_mid_cbf_fhs_vcc_grpc_controller-0.2.0+dev.c12a72dea.tar.gz", hash = "sha256:0dcb994879c9565edad5c70e5b359c9b3ec60f685aa3e007c2771eda8fe53a26" }
+sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-mid-cbf-fhs-vcc-grpc-controller/0.2.1/ska_mid_cbf_fhs_vcc_grpc_controller-0.2.1.tar.gz", hash = "sha256:d2d267e4deb7c6dd0f439abad208d9b2a5b527e7c203dbe450958f69404ed708", size = 67352, upload-time = "2026-12-24T16:54:06.918Z" }
 wheels = [
-    { url = "https://gitlab.com/api/v4/projects/81959427/packages/pypi/files/55af292bb160673a6185602ed26baafa34f8198863a3989c6ac62c53c41bea97/ska_mid_cbf_fhs_vcc_grpc_controller-0.2.0+dev.c12a72dea-py3-none-any.whl", hash = "sha256:55af292bb160673a6185602ed26baafa34f8198863a3989c6ac62c53c41bea97" },
+    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-mid-cbf-fhs-vcc-grpc-controller/0.2.1/ska_mid_cbf_fhs_vcc_grpc_controller-0.2.1-py3-none-any.whl", hash = "sha256:116327fd2f1d12676d3ac82aee53175d316a6660d4c88be1ce6d0a1dadd67177", size = 146123, upload-time = "2026-12-24T16:54:06.585Z" },
 ]
 
 [[package]]
