@@ -8,7 +8,7 @@ from typing import cast
 
 import tango
 from ska_control_model import ResultCode, SimulationMode, TaskStatus
-from ska_mid_cbf_fhs_common import FhsControllerBaseDevice, FhsState, FloatLike
+from ska_mid_cbf_fhs_common import FhsControllerBaseDevice, FhsControllerFastCommand, FhsState, FloatLike
 from ska_tango_base.base.base_device import DevVarLongStringArrayType
 from tango.server import attribute, command, device_property
 
@@ -32,6 +32,15 @@ class VCCAllBandsController(FhsControllerBaseDevice[VCCAllBandsComponentManager]
     def component_manager_class(self) -> type[VCCAllBandsComponentManager]:
         """The component manager class associated with the VCC controller device."""
         return VCCAllBandsComponentManager
+
+    @property
+    def fast_commands(self) -> list[tuple[str, type[FhsControllerFastCommand[VCCAllBandsComponentManager]]]]:
+        """:obj:`list[tuple[str, FhsFastCommand]]`: A list of fast commands defined on the VCC controller,
+        each a tuple of the form ("TangoCommandName", PythonFastCommandClass).
+        """
+        return super().fast_commands + [
+            ("VCCBiteInjectPacketError", self.VCCBiteInjectPacketErrorCommand),
+        ]
 
     @property
     def long_running_commands(self) -> list[tuple[str, str]]:
@@ -499,6 +508,32 @@ class VCCAllBandsController(FhsControllerBaseDevice[VCCAllBandsComponentManager]
         if not abort_tasks_event.wait(3):
             return ([ResultCode.FAILED], ["Failed to shut down TaskExecutor"])
         return ([ResultCode.OK], ["Abort command completed OK"])
+
+    @command(
+        dtype_in=str,
+        dtype_out="DevVarLongStringArray",
+        doc_in="JSON string following the VCCBiteInjectPacketError schema.",
+    )
+    def VCCBiteInjectPacketError(self, argin: str) -> DevVarLongStringArrayType:
+        """Tango command to stimulate the Packet Error Injector when using VCC Bite.
+
+        Args:
+            argin (:obj:`str`): JSON string following the VCCBiteInjectPacketError schema.
+
+        Returns:
+            :obj:`tuple[list[ResultCode], list[str]]`: The Tango result code and a string
+            message indicating status. The message is for information purpose only.
+        """
+        command_handler = self.get_command_object(command_name="VCCBiteInjectPacketError")
+        result_code, message = command_handler(argin=argin)
+        return [result_code], [message]
+
+    class VCCBiteInjectPacketErrorCommand(FhsControllerFastCommand[VCCAllBandsComponentManager]):
+        """FastCommand subclass for the VCCBiteInjectPacketError command."""
+
+        def do(self, argin: str) -> tuple[ResultCode, str]:
+            result_code, message = self._component_manager.vcc_bite_inject_packet_error(stimulus_json=argin)
+            return result_code, message
 
     def init_device(self) -> None:
         """Initialize the Tango device after startup."""
